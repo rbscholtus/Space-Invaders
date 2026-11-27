@@ -125,7 +125,13 @@ type Cabinet struct {
 	// Frame is what the cabinet view shows to start with: from the
 	// cabinet's top to the control panel's front, the marquee, the picture
 	// and the buttons, without the coin door (DESIGN §11.1).
-	Frame    Rect      `json:"frame"`
+	Frame Rect `json:"frame"`
+	// Reach is the most a touch screen zooms in to: the picture and the
+	// buttons, which are the controls there.
+	Reach Rect `json:"reach"`
+	// Plate is the instruction plate on the control panel: a double tap
+	// or click on it inserts a coin.
+	Plate    Rect      `json:"plate"`
 	Controls []Control `json:"controls"`
 }
 
@@ -165,6 +171,10 @@ func (c *Cabinet) Validate() error {
 	case !c.Frame.Inside(whole) || !c.Screen.Inside(c.Frame) || !c.Marquee.Inside(c.Frame):
 		return fmt.Errorf("%w: frame %+v must be inside the cabinet, holding the marquee and screen",
 			ErrInvalid, c.Frame)
+	case !c.Reach.Inside(c.Frame) || !c.Screen.Inside(c.Reach):
+		return fmt.Errorf("%w: reach %+v must be inside the frame, holding the screen", ErrInvalid, c.Reach)
+	case c.Plate.W <= 0 || c.Plate.H <= 0 || !c.Plate.Inside(c.Frame):
+		return fmt.Errorf("%w: instruction plate %+v not inside the frame", ErrInvalid, c.Plate)
 	}
 
 	if err := c.validateControls(whole); err != nil {
@@ -299,8 +309,10 @@ func (c *Cabinet) validateControls(whole Rect) error {
 			return fmt.Errorf("%w: control %q outside the cabinet", ErrInvalid, ctl.ID)
 		case b.Overlaps(c.Screen):
 			return fmt.Errorf("%w: control %q overlaps the screen", ErrInvalid, ctl.ID)
-		case ctl.Kind == Button && !b.Inside(c.Frame):
-			return fmt.Errorf("%w: button %q not in the frame", ErrInvalid, ctl.ID)
+		case ctl.Kind == Button && !b.Inside(c.Reach):
+			return fmt.Errorf("%w: button %q not within reach", ErrInvalid, ctl.ID)
+		case b.Overlaps(c.Plate):
+			return fmt.Errorf("%w: control %q overlaps the instruction plate", ErrInvalid, ctl.ID)
 		}
 
 		seen[ctl.ID] = true

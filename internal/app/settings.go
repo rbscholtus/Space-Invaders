@@ -13,6 +13,7 @@ const (
 	prefMuted   = "muted"   // "1" when muted
 	prefHiScore = "hiscore" // the game's HI-SCORE, 0–9999
 	prefView    = "view"    // the view last chosen with V: "cabinet" or "screen"
+	prefZoom    = "zoom"    // the cabinet's zoom, -1 to 1 (view.go)
 )
 
 // prefsStore is what the settings need from platform.Prefs.
@@ -49,6 +50,21 @@ func savedView(p prefsStore, given View, wasGiven bool) View {
 	}
 
 	return given
+}
+
+// savedZoom returns the remembered zoom, or 0: the frame.
+func savedZoom(p prefsStore) float64 {
+	v, ok := p.Get(prefZoom)
+	if !ok {
+		return 0
+	}
+
+	z, err := strconv.ParseFloat(v, 64)
+	if err != nil || z < zoomMin || z > zoomMax {
+		return 0
+	}
+
+	return z
 }
 
 // saveSound remembers the stream's volume and mute.

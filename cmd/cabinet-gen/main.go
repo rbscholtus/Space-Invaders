@@ -73,7 +73,11 @@ type recipe struct {
 	Screen rectJSON `json:"screen"`
 	// Frame is what the cabinet view shows to start with: from the
 	// cabinet's top to the control panel's front edge.
-	Frame    rectJSON     `json:"frame"`
+	Frame rectJSON `json:"frame"`
+	// Reach is the picture and the buttons: the most a touch screen zooms
+	// in to. Plate is the instruction plate, a double tap inserts a coin.
+	Reach    rectJSON     `json:"reach"`
+	Plate    rectJSON     `json:"plate"`
 	Controls []controlRec `json:"controls"`
 	Texts    []textRec    `json:"texts"`
 }
@@ -204,6 +208,8 @@ func build(rc *recipe, masters map[string]*image.NRGBA) (outputs, error) {
 		Screen:  relative(screen, crop.Min),
 		Marquee: relative(rc.Marquee.To.rect(), crop.Min),
 		Frame:   relative(rc.Frame.rect(), crop.Min),
+		Reach:   relative(rc.Reach.rect(), crop.Min),
+		Plate:   relative(rc.Plate.rect(), crop.Min),
 	}
 
 	out.cab.Controls = controls(rc.Controls, master, crop.Min, out.pressed)

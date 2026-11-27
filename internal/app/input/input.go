@@ -11,6 +11,16 @@ type Keys struct {
 	Tilt                 bool
 }
 
+// Or returns the keys held in k or in o: the keyboard, touch, the mouse and
+// gamepads together.
+func (k Keys) Or(o Keys) Keys {
+	return Keys{
+		Coin: k.Coin || o.Coin, Start1: k.Start1 || o.Start1, Start2: k.Start2 || o.Start2,
+		Left: k.Left || o.Left, Right: k.Right || o.Right, Fire: k.Fire || o.Fire,
+		Tilt: k.Tilt || o.Tilt,
+	}
+}
+
 // CoinFrames is how long a coin holds the coin switch: a few frames, like a
 // coin rolling past it. The game adds the credit on the switch's first frame
 // (DESIGN §7.2, §13).

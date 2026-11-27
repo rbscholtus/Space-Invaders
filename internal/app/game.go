@@ -5,8 +5,6 @@
 package app
 
 import (
-	"encoding/json"
-	"image"
 	"runtime"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -79,7 +77,9 @@ type Game struct {
 	settings Options
 	view     View       // the view chosen: auto, cabinet or screen
 	lay      layout     // where things go, from Layout
-	keys     input.Keys // the keys held, for the pressed buttons
+	keys     input.Keys // the controls held, from every source
+	ptr      pointerState
+	pad      padView
 
 	cache    *platform.Cache
 	prefs    *platform.Prefs
@@ -87,6 +87,7 @@ type Game struct {
 	incoming chan platform.Picked // dropped or picked files, read in goroutines
 	state    string               // the last state published for the browser tests
 	layout   string               // the last layout published
+	tapPick  cssRect              // where the tap-to-pick input is, CSS pixels
 	hiScore  int                  // the HI-SCORE last remembered
 
 	frames     *sound.Frames
@@ -121,11 +122,16 @@ func New(opts Options) *Game {
 		scale:    1,
 	}
 
+	if platform.CanTapToPick() {
+		g.flow.OfferTap()
+	}
+
 	g.monitor = newMonitor(opts)
 	g.cabinet = newCabinetView(loadCabinet(opts), opts.Art)
 
 	applySaved(g.stream, g.prefs, opts.VolumeGiven)
 	g.view = savedView(g.prefs, opts.View, opts.ViewGiven)
+	g.ptr.zoom = savedZoom(g.prefs)
 
 	if opts.ROMs != nil {
 		g.flow.Start()
@@ -156,21 +162,6 @@ func loadCabinet(opts Options) *cabinet.Cabinet {
 	return cab
 }
 
-// keys reads the keyboard as mapped in DESIGN §13.
-func keys() input.Keys {
-	down := ebiten.IsKeyPressed
-
-	return input.Keys{
-		Coin:   down(ebiten.Key5) || down(ebiten.KeyC),
-		Start1: down(ebiten.Key1),
-		Start2: down(ebiten.Key2),
-		Left:   down(ebiten.KeyArrowLeft) || down(ebiten.KeyA),
-		Right:  down(ebiten.KeyArrowRight) || down(ebiten.KeyD),
-		Fire:   down(ebiten.KeySpace) || down(ebiten.KeyArrowUp) || down(ebiten.KeyW),
-		Tilt:   down(ebiten.KeyT),
-	}
-}
-
 // Update runs one emulated frame (DESIGN §8) and its sound (§14.4), or the
 // ROM screen, unless paused: by the player, or because the app isn't in
 // front. While paused nothing is rendered, so the sound falls silent.
@@ -179,6 +170,7 @@ func (g *Game) Update() error {
 	g.monitor.Tick()
 	g.startAudio()
 	g.handleKeys()
+	g.readControls()
 	g.handleROMs()
 	g.updateCabinet()
 	g.publishState()
@@ -198,7 +190,6 @@ func (g *Game) Update() error {
 		clear(g.screen)
 		g.flow.Draw(g.screen, screenW)
 	} else {
-		g.keys = keys()
 		g.board.SetInputs(g.controls.Update(g.keys))
 		g.board.RunFrame()
 		g.hiScore = saveHiScore(g.board, g.prefs, g.hiScore)
@@ -217,6 +208,7 @@ func (g *Game) Draw(dst *ebiten.Image) {
 	g.monitor.SetBackdropLevel(g.cabinet.backdropLevels(g.lay.view))
 	g.monitor.SetScreen(g.lay.tube)
 	g.monitor.Draw(dst, g.ticks)
+	g.pad.draw(dst, g.lay.pad, g.keys)
 }
 
 // newMonitor makes the renderer in the chosen mode. If the CRT shaders
@@ -240,7 +232,8 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 	g.scale = ebiten.Monitor().DeviceScaleFactor()
 	g.width = int(float64(outsideWidth) * g.scale)
 	g.height = int(float64(outsideHeight) * g.scale)
-	g.lay = computeLayout(g.cabinet.cab, g.width, g.height, g.scale, g.view)
+	g.lay = computeLayout(g.cabinet.cab, g.width, g.height, g.scale,
+		viewSpec{choice: g.view, zoom: g.ptr.zoom, touch: g.ptr.touched})
 
 	return g.width, g.height
 }
@@ -275,12 +268,15 @@ func gesture() bool {
 // V switch between the cabinet and the picture alone.
 func (g *Game) handleKeys() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyV) && g.cabinet.cab != nil {
-		g.view = ViewCabinet
 		if g.lay.view == ViewCabinet {
-			g.view = ViewScreen
+			g.setView(ViewScreen)
+		} else {
+			g.setView(ViewCabinet)
 		}
+	}
 
-		g.prefs.Set(prefView, g.view.String())
+	if g.handleZoomKeys() {
+		return // Cmd/Ctrl with - or = zooms, it doesn't change the volume
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyP) {
@@ -321,26 +317,50 @@ func (g *Game) handleROMs() {
 		if image := g.flow.Restored(r.image, r.found, r.err); image != nil {
 			g.startBoard(image)
 		}
+	case p := <-platform.TapPicks():
+		g.offer(p)
 	case p := <-g.incoming:
-		if p.Err == nil && len(p.Files) == 0 {
-			break // the player cancelled the picker
-		}
-
-		if p.Err != nil {
-			g.flow.Fail(p.Err)
-
-			break
-		}
-
-		if image := g.flow.Offer(romset.Files(p.Files)); image != nil {
-			g.startBoard(image)
-			g.remember(image)
-		}
+		g.offer(p)
 	default:
 	}
 
 	if files := ebiten.DroppedFiles(); files != nil && g.flow.Mode() == romscreen.NoROMs {
 		go func() { g.incoming <- readDropped(files) }()
+	}
+
+	g.placeTapToPick()
+}
+
+// placeTapToPick puts the file input over the picture while the ROM screen
+// asks for ROMs on a touch screen, and takes it away otherwise.
+func (g *Game) placeTapToPick() {
+	if !platform.CanTapToPick() {
+		return
+	}
+
+	r := cssRect{}
+	if g.flow.Mode() == romscreen.NoROMs {
+		r = g.css(g.lay.tube)
+	}
+
+	if r != g.tapPick {
+		g.tapPick = r
+		platform.TapToPick(r.X, r.Y, r.W, r.H)
+	}
+}
+
+// offer tries files the player dropped or picked.
+func (g *Game) offer(p platform.Picked) {
+	switch {
+	case p.Err == nil && len(p.Files) == 0:
+		// the player cancelled the picker
+	case p.Err != nil:
+		g.flow.Fail(p.Err)
+	default:
+		if image := g.flow.Offer(romset.Files(p.Files)); image != nil {
+			g.startBoard(image)
+			g.remember(image)
+		}
 	}
 }
 
@@ -395,75 +415,6 @@ func (g *Game) report(err error) {
 	if g.settings.OnError != nil {
 		g.settings.OnError(err)
 	}
-}
-
-// publishState puts the app's state on the page for the browser tests,
-// when it changes.
-func (g *Game) publishState() {
-	hiScore := 0
-	if g.board != nil {
-		hiScore = g.board.HiScore()
-	}
-
-	state, err := json.Marshal(struct {
-		Mode    string `json:"mode"`
-		Message string `json:"message"`
-		HiScore int    `json:"hiscore"`
-		Shader  string `json:"shader"`
-	}{g.flow.Mode().String(), g.flow.Message(), hiScore, g.monitor.Mode().String()})
-	if err != nil || string(state) == g.state {
-		return
-	}
-
-	g.state = string(state)
-	platform.PublishState(g.state)
-}
-
-// frame is where the cabinet's frame is in the cabinet view.
-func (g *Game) frame() image.Rectangle {
-	if g.lay.view != ViewCabinet {
-		return image.Rectangle{}
-	}
-
-	return g.lay.rect(g.cabinet.cab.Frame)
-}
-
-// cssRect is a rectangle in CSS pixels, for the browser tests.
-type cssRect struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
-	W float64 `json:"w"`
-	H float64 `json:"h"`
-}
-
-func (g *Game) css(r image.Rectangle) cssRect {
-	return cssRect{
-		float64(r.Min.X) / g.scale, float64(r.Min.Y) / g.scale,
-		float64(r.Dx()) / g.scale, float64(r.Dy()) / g.scale,
-	}
-}
-
-// publishLayout puts the layout on the page for the browser tests, when it
-// changes: the view, where the picture and the cabinet are (CSS pixels),
-// and whether the cabinet's art has loaded.
-func (g *Game) publishLayout() {
-	lay, err := json.Marshal(struct {
-		View    string  `json:"view"`
-		Chosen  string  `json:"chosen"`
-		Tube    cssRect `json:"tube"`
-		Cabinet cssRect `json:"cabinet"`
-		Frame   cssRect `json:"frame"`
-		Art     bool    `json:"art"`
-	}{
-		g.lay.view.String(), g.view.String(), g.css(g.lay.tube), g.css(g.lay.cabinet), g.css(g.frame()),
-		g.cabinet.loaded(),
-	})
-	if err != nil || string(lay) == g.layout {
-		return
-	}
-
-	g.layout = string(lay)
-	platform.PublishLayout(g.layout)
 }
 
 // updateCabinet loads the cabinet's art as the layout needs it, and gives

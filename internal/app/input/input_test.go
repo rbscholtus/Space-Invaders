@@ -65,3 +65,16 @@ func TestKeysPassThrough(t *testing.T) {
 		t.Errorf("inputs %+v, want %+v", got, want)
 	}
 }
+
+func TestOr(t *testing.T) {
+	t.Parallel()
+
+	a, b := input.Keys{Left: true, Coin: true}, input.Keys{Fire: true, Start2: true}
+	if got := a.Or(b); got != (input.Keys{Left: true, Coin: true, Fire: true, Start2: true}) {
+		t.Errorf("Or = %+v", got)
+	}
+
+	if got := (input.Keys{}).Or(input.Keys{}); got != (input.Keys{}) {
+		t.Errorf("nothing Or nothing = %+v", got)
+	}
+}

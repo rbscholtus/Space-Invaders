@@ -162,6 +162,8 @@ func held(keys input.Keys, id string) bool {
 		return keys.Start1
 	case cabinet.Start2:
 		return keys.Start2
+	case cabinet.Coin1, cabinet.Coin2:
+		return keys.Coin
 	}
 
 	return false

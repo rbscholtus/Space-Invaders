@@ -55,6 +55,22 @@ func (v View) String() string {
 // alone (DESIGN §11.1; ⚠ tune on devices). The game's own height is 256.
 const minCabinetPicture = 160
 
+// The zoom (DESIGN §11.1): 0 shows the cabinet's frame, zoomMin the whole
+// cabinet, zoomMax the limit: the picture alone, or on a touch screen the
+// picture and the buttons (Reach). Zooming in past the limit shows the
+// screen view.
+const (
+	zoomMin = -1.0
+	zoomMax = 1.0
+)
+
+// viewSpec is what the layout depends on besides the window.
+type viewSpec struct {
+	choice View
+	zoom   float64 // zoomMin to zoomMax
+	touch  bool    // a touch screen: the buttons stay in view, and the screen view has its own
+}
+
 // layout is where things go in the window, in real pixels.
 type layout struct {
 	view View // ViewCabinet or ViewScreen: what's shown
@@ -62,34 +78,64 @@ type layout struct {
 	cabinet image.Rectangle
 	k       float64         // real pixels per cabinet pixel
 	tube    image.Rectangle // the picture
+	pad     touchPad        // the screen view's touch buttons, on touch screens
 }
 
 // computeLayout lays out a w×h window (real pixels, scale of them per CSS
-// pixel) for the chosen view. Without a cabinet it's the screen view.
-func computeLayout(cab *cabinet.Cabinet, w, h int, scale float64, choice View) layout {
+// pixel). Without a cabinet it's the screen view.
+func computeLayout(cab *cabinet.Cabinet, w, h int, scale float64, spec viewSpec) layout {
+	if w <= 0 || h <= 0 {
+		return layout{view: ViewScreen}
+	}
+
 	screen := layout{view: ViewScreen, tube: fitTube(w, h)}
-	if cab == nil || choice == ViewScreen || w <= 0 || h <= 0 {
+	if spec.touch {
+		screen = screenWithPad(w, h)
+	}
+
+	if cab == nil || spec.choice == ViewScreen {
 		return screen
 	}
 
-	l := fitFrame(cab, w, h)
-	if choice == ViewAuto && float64(l.tube.Dy())/scale < minCabinetPicture {
+	l := fitRegion(cab, zoomRegion(cab, spec.zoom, spec.touch), w, h)
+	if spec.choice == ViewAuto && float64(l.tube.Dy())/scale < minCabinetPicture {
 		return screen
 	}
 
 	return l
 }
 
-// fitFrame shows the cabinet's frame (from its top to the control panel)
-// as big as fits, centred across, with its top at the window's top. In a
-// window narrower than the frame, more of the cabinet shows below it; once
-// all of it shows, the cabinet from the frame's top down is centred, with
-// as much room above as below.
-func fitFrame(cab *cabinet.Cabinet, w, h int) layout {
-	f := cab.Frame
-	k := max(min(float64(w)/f.W, float64(h)/f.H), 0)
-	x := (float64(w)-f.W*k)/2 - f.X*k
-	y := max(0, (float64(h)-(cab.Height-f.Y)*k)/2) - f.Y*k
+// zoomRegion is the part of the cabinet shown at the zoom: between the
+// whole cabinet, the frame and the limit.
+func zoomRegion(cab *cabinet.Cabinet, zoom float64, touch bool) cabinet.Rect {
+	zoom = min(max(zoom, zoomMin), zoomMax)
+	if zoom < 0 {
+		return lerpRect(cab.Frame, cabinet.Rect{W: cab.Width, H: cab.Height}, zoom/zoomMin)
+	}
+
+	limit := cab.Screen
+	if touch {
+		limit = cab.Reach
+	}
+
+	return lerpRect(cab.Frame, limit, zoom/zoomMax)
+}
+
+func lerpRect(a, b cabinet.Rect, t float64) cabinet.Rect {
+	mix := func(p, q float64) float64 { return p + (q-p)*t }
+
+	return cabinet.Rect{X: mix(a.X, b.X), Y: mix(a.Y, b.Y), W: mix(a.W, b.W), H: mix(a.H, b.H)}
+}
+
+// fitRegion shows the region of the cabinet as big as fits, centred
+// across, with its top at the window's top. In a window narrower than the
+// region, more of the cabinet shows below it; once all of it shows, the
+// cabinet from the region's top down is centred, with as much room above
+// as below.
+func fitRegion(cab *cabinet.Cabinet, r cabinet.Rect, w, h int) layout {
+	k := max(min(float64(w)/r.W, float64(h)/r.H), 0)
+	x := (float64(w)-r.W*k)/2 - r.X*k
+	y := max(0, (float64(h)-(cab.Height-r.Y)*k)/2) - r.Y*k
 
 	l := layout{view: ViewCabinet, k: k}
 	l.cabinet = roundRect(x, y, x+cab.Width*k, y+cab.Height*k)

@@ -1,4 +1,4 @@
-import { FileChooser, Page, expect } from "@playwright/test";
+import { CDPSession, FileChooser, Page, expect } from "@playwright/test";
 
 // The state the app publishes on the page (internal/app/game.go
 // publishState).
@@ -7,11 +7,13 @@ export type AppState = {
   message: string;
   hiscore: number;
   shader: "crt" | "clean";
+  held: string; // the controls held, as "left fire"
+  coins: number; // coins inserted so far
 };
 
 export async function appState(page: Page): Promise<AppState> {
   const json = await page.evaluate(() => (window as any).invadersState);
-  return json ? JSON.parse(json) : { mode: "loading", message: "", hiscore: 0, shader: "crt" };
+  return json ? JSON.parse(json) : { mode: "loading", message: "", hiscore: 0, shader: "crt", held: "", coins: 0 };
 }
 
 // Where things are, in CSS pixels (internal/app/game.go publishLayout).
@@ -23,7 +25,14 @@ export type AppLayout = {
   cabinet: Box;
   frame: Box;
   art: boolean;
+  zoom: number;
+  touch: boolean;
+  // Where to tap, by control id (left, fire, coin1, ...) or area (plate,
+  // marquee).
+  targets: Record<string, Box>;
 };
+
+export const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 export async function appLayout(page: Page): Promise<AppLayout | undefined> {
   const json = await page.evaluate(() => (window as any).invadersLayout);
@@ -60,5 +69,43 @@ export async function openFileChooser(page: Page): Promise<FileChooser> {
     } finally {
       await page.keyboard.up("o");
     }
+  }
+}
+
+// Ebitengine reads the mouse and touches once per frame, so presses last a
+// few frames.
+export async function mouseDown(page: Page, x: number, y: number) {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+}
+
+export async function doubleClick(page: Page, x: number, y: number) {
+  await page.mouse.move(x, y);
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.down();
+    await page.waitForTimeout(60);
+    await page.mouse.up();
+    await page.waitForTimeout(60);
+  }
+}
+
+// Touches go through the DevTools protocol, as real touch events.
+const sessions = new WeakMap<Page, CDPSession>();
+
+export async function touch(page: Page, points: { x: number; y: number }[]) {
+  let cdp = sessions.get(page);
+  if (!cdp) {
+    cdp = await page.context().newCDPSession(page);
+    sessions.set(page, cdp);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: points.length ? "touchStart" : "touchEnd", touchPoints: points });
+}
+
+export async function doubleTap(page: Page, x: number, y: number) {
+  for (let i = 0; i < 2; i++) {
+    await touch(page, [{ x, y }]);
+    await page.waitForTimeout(60);
+    await touch(page, []);
+    await page.waitForTimeout(60);
   }
 }
