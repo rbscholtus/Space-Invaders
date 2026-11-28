@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
+	"github.com/rbscholtus/Space-Invaders/internal/app/cabinet"
 	"github.com/rbscholtus/Space-Invaders/internal/app/font"
 	"github.com/rbscholtus/Space-Invaders/internal/app/input"
 	"github.com/rbscholtus/Space-Invaders/internal/app/menu"
@@ -14,7 +15,15 @@ import (
 
 // The settings card behind the coin door (DESIGN §13.1): S, a click or tap
 // on the coin door's lock, or a double tap or click on the marquee opens
-// it. While it shows, the game waits and the card has the controls.
+// it. While it shows, the game waits and the card has the controls. On a
+// touch screen it shows in the screen view, and the touch buttons work it.
+
+// The touch buttons' actions on the card (touchPad.forMenu).
+var menuPad = map[string]menu.Action{ //nolint:gochecknoglobals // read-only table
+	cabinet.Left:  menu.Left,
+	cabinet.Right: menu.Right,
+	cabinet.Fire:  menu.Down, // NEXT
+}
 
 // The card's keys.
 var menuKeys = []struct { //nolint:gochecknoglobals // read-only table
@@ -57,6 +66,7 @@ func (g *Game) openSettings() {
 
 	volume := int(g.stream.Volume()*100+menu.VolumeStep/2) / menu.VolumeStep * menu.VolumeStep
 
+	g.menu.SetTouch(g.ptr.touched)
 	g.menu.Open(menu.Values{
 		Lives:       min(max(g.settings.DIPs.Lives, menu.MinLives), menu.MaxLives),
 		BonusAt1000: g.settings.DIPs.BonusAt1000,
@@ -67,8 +77,8 @@ func (g *Game) openSettings() {
 	g.keys = input.Keys{} // the board waits while the card shows
 }
 
-// updateSettings reads the keys, gamepads, clicks and taps for the card,
-// and applies what changed.
+// updateSettings reads the keys, gamepads, clicks, taps and touch buttons
+// for the card, and applies what changed.
 func (g *Game) updateSettings() {
 	changed := false
 
@@ -96,14 +106,20 @@ func (g *Game) updateSettings() {
 		changed = g.tapSettings(image.Pt(ebiten.TouchPosition(id))) || changed
 	}
 
+	g.holdPad()
+
 	if changed {
 		g.applySettings(g.menu.Values())
 	}
 }
 
-// tapSettings passes a click or tap on the picture to the card, as the
-// character cell under it.
+// tapSettings passes a click or tap to the card: on a touch button, its
+// action; on the picture, the character cell under it.
 func (g *Game) tapSettings(pt image.Point) bool {
+	if a, ok := menuPad[g.lay.pad.at(pt)]; ok {
+		return g.menu.Do(a)
+	}
+
 	t := g.lay.tube
 	if !pt.In(t) {
 		return false
@@ -113,6 +129,19 @@ func (g *Game) tapSettings(pt image.Point) bool {
 	row := (pt.Y - t.Min.Y) * screenH / t.Dy() / font.CellHeight
 
 	return g.menu.Tap(col, row)
+}
+
+// holdPad shows the touch buttons under a finger pressed in. Only the
+// pad's buttons count: the board isn't running.
+func (g *Game) holdPad() {
+	var keys input.Keys
+
+	g.ptr.touchIDs = ebiten.AppendTouchIDs(g.ptr.touchIDs[:0])
+	for _, id := range g.ptr.touchIDs {
+		hold(&keys, g.lay.pad.at(image.Pt(ebiten.TouchPosition(id))))
+	}
+
+	g.keys = keys
 }
 
 // applySettings makes the card's values the app's, and remembers them.

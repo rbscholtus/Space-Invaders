@@ -261,8 +261,20 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 	g.scale = ebiten.Monitor().DeviceScaleFactor()
 	g.width = int(float64(outsideWidth) * g.scale)
 	g.height = int(float64(outsideHeight) * g.scale)
+
+	// On a touch screen the settings card shows in the screen view, where
+	// it's big and the touch buttons work it (DESIGN §13.1).
+	choice := g.view
+	if g.menu.IsOpen() && g.ptr.touched {
+		choice = ViewScreen
+	}
+
 	g.lay = computeLayout(g.cabinet.cab, g.width, g.height, g.scale,
-		viewSpec{choice: g.view, zoom: g.ptr.zoom, touch: g.ptr.touched})
+		viewSpec{choice: choice, zoom: g.ptr.zoom, touch: g.ptr.touched})
+
+	if g.menu.IsOpen() {
+		g.lay.pad = g.lay.pad.forMenu()
+	}
 
 	return g.width, g.height
 }

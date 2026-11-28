@@ -21,9 +21,9 @@ type contact struct {
 	at image.Point // window pixels
 }
 
-// Areas a double tap means something on (DESIGN §11.1).
+// Areas a tap or double tap means something on (DESIGN §11.1).
 const (
-	areaPlate     = "plate"     // the instruction plate: a coin
+	areaPlate     = "plate"     // the instruction plate: a coin, with one tap
 	areaMarquee   = "marquee"   // the settings (M5d)
 	areaElsewhere = "elsewhere" // back to the frame
 	areaLock      = "lock"      // the coin door's lock: the settings, with one tap
@@ -44,7 +44,7 @@ const (
 
 // gestures is what happened this frame, besides the controls held.
 type gestures struct {
-	click  string  // the area clicked once with the mouse, or ""
+	click  string  // the area tapped or clicked once (the lock or the plate), or ""
 	double string  // the area double-tapped or double-clicked, or ""
 	zoom   float64 // how much the fingers zoomed in (out when negative)
 }
@@ -126,10 +126,9 @@ func (t *tracker) ended(contacts []contact, at func(image.Point) target, g *gest
 
 		area := at(p.start).area
 
-		// One tap on the lock opens the settings; a mouse click on the plate
-		// is a coin each time, as a mouse doesn't touch things by accident,
-		// as a finger may.
-		if area == areaLock || (id == mouseContact && area == areaPlate) {
+		// One tap or click on the lock opens the settings, and on the plate
+		// is a coin, each time.
+		if area == areaLock || area == areaPlate {
 			g.click = area
 
 			continue

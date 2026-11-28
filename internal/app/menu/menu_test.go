@@ -85,6 +85,33 @@ func TestAboutAndClosing(t *testing.T) {
 	}
 }
 
+// The touch buttons alone (<, > and NEXT, which is Down) work the whole
+// card: < or > opens About and closes, and any of them leaves About.
+func TestButtonsOnly(t *testing.T) {
+	t.Parallel()
+
+	for _, a := range []Action{Left, Right} {
+		m := start()
+		for range itemAbout {
+			m.Do(Down)
+		}
+
+		if m.Do(a); m.Page() != "about" {
+			t.Fatalf("%d on ABOUT: %q, want about", a, m.Page())
+		}
+
+		if m.Do(Down); m.Page() != "settings" {
+			t.Errorf("NEXT on About: %q, want the card", m.Page())
+		}
+
+		m.Do(Down) // CLOSE
+
+		if m.Do(a); m.IsOpen() {
+			t.Errorf("%d on CLOSE: still open", a)
+		}
+	}
+}
+
 // A tap on an item's "<" or ">" changes it; on ABOUT or CLOSE it acts.
 func TestTaps(t *testing.T) {
 	t.Parallel()
@@ -122,6 +149,19 @@ func TestLinesFit(t *testing.T) {
 
 	m := start()
 	lines := m.Lines()
+
+	m.SetTouch(true)
+
+	touch := m.Lines()
+	if !strings.Contains(strings.Join(touch[notesRow:], " "), "NEXT") {
+		t.Errorf("the touch notes don't name NEXT: %q", touch[notesRow:])
+	}
+
+	for i, l := range touch {
+		if len(l) > columns {
+			t.Errorf("touch row %d is %d wide: %q", i, len(l), l)
+		}
+	}
 
 	if len(lines) != rows {
 		t.Fatalf("%d rows, want %d", len(lines), rows)

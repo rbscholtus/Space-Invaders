@@ -633,11 +633,12 @@ directly than the demo did.
   the desktop program gets no trackpad pinch). Switching to the screen view
   and back takes a little overshoot, as a pinch wobbles. The zoom is
   remembered, once it stops changing.
+- **Tap or click on the instruction plate** (`plate` in `cabinet.json`):
+  a coin, every tap, with a finger as with the mouse (a double tap was
+  needed at first, against stray touches, but it differed from the mouse
+  and players expected one tap).
 - **Double tap or double-click (M5c; the settings in M5d):** on the
-  marquee, the settings; on the instruction plate (`plate` in
-  `cabinet.json`), a coin (a single tap does nothing, so a stray touch
-  costs nothing; with the mouse every single click is a coin, as a mouse
-  doesn't touch things by accident); anywhere else, back to the frame and
+  marquee, the settings; anywhere else, back to the frame and
   the auto view. Cmd/Ctrl+0 does the same. The
   coin door isn't in the frame, so this is how touch players insert coins
   and open the settings.
@@ -827,12 +828,14 @@ moving and firing work together. Each answers within at least 22 CSS
 pixels of its centre (44 pt), the nearest winning. A finger only presses
 buttons if it went down on one; one that starts elsewhere may be a pinch.
 The coin slots take a coin when tapped (when zoomed out enough to see
-them), and a double tap on the instruction plate inserts one.
+them), and so does a tap on the instruction plate.
 
 In the screen view on a touch screen there are touch buttons, drawn in
-code: under the picture when the window is upright (coin, 1P and 2P
-above; left and right for the left thumb, a big fire for the right), and
-either side of it when sideways. They show when the browser reports a
+code: under the picture when the window is upright (1P and 2P above at
+the left, the coin at the right; left and right for the left thumb, a big fire for the right), and
+either side of it when sideways (1P and 2P together above `<` and
+`>`, the coin above fire, at the right). The coin and start buttons are one size, smaller
+than the others. They show when the browser reports a
 touch screen, or after the first touch.
 
 The keyboard, the mouse and touch, and gamepads are OR-ed (`Keys.Or`).
@@ -877,7 +880,17 @@ the game waits, silent, and the card has the controls:
 
 The arrows (or W, A, D), Enter or Space, and Esc, S or Backspace work it;
 so does a gamepad's d-pad, A and B. A tap or click on an item's `<` or `>`
-changes it, and on About or Close acts. Every change is remembered
+changes it, and on About or Close acts.
+
+On a touch screen the card shows in the screen view, whatever view is
+chosen, as the cabinet's picture is too small to tap; closing it goes back
+to the chosen view. The touch buttons work it: `<` and `>` change the
+value and FIRE, labelled NEXT, goes to the next item, round to the top.
+On About and Close, `<` and `>` act (as do the arrow keys), and on the
+About page any button goes back, so the three buttons work the whole card.
+A VIEW chosen there applies when the card closes.
+The coin and start buttons are hidden while it shows. The notes at the
+bottom describe the touch controls instead of the keys. Every change is remembered
 (`Prefs`). A value given at start (`-lives`, `?lives=`, `-bonus1000`,
 `?bonus1000`, `-volume`, `?volume=`, `-view`, `?view=`) wins over the
 remembered one, but only until it's changed here. The browser tests read

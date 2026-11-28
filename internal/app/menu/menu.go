@@ -43,7 +43,7 @@ const (
 	Left          // a smaller value
 	Right         // a larger value
 	Select        // open About, or close
-	Back          // About → the card → closed
+	Back          // the card → closed (on About, any action goes back)
 )
 
 // The card's items, top to bottom.
@@ -80,12 +80,16 @@ type Menu struct {
 	about bool // the About page is showing
 	sel   item
 	v     Values
+	touch bool // the notes describe the touch controls
 }
 
 // Open shows the card with the current values, the first item chosen.
 func (m *Menu) Open(v Values) {
 	m.open, m.about, m.sel, m.v = true, false, itemLives, v
 }
+
+// SetTouch chooses the notes: for the touch controls, or for the keys.
+func (m *Menu) SetTouch(on bool) { m.touch = on }
 
 // IsOpen reports whether the card (or its About page) shows.
 func (m *Menu) IsOpen() bool { return m.open }
@@ -112,11 +116,15 @@ func (m *Menu) Do(a Action) bool {
 	}
 
 	if m.about {
-		if a == Back || a == Select {
-			m.about = false
-		}
+		m.about = false // any key or button goes back to the card
 
 		return false
+	}
+
+	// On ABOUT and CLOSE, < and > act too, so the touch buttons alone (<,
+	// > and NEXT) work the whole card.
+	if (a == Left || a == Right) && m.sel >= itemAbout {
+		a = Select
 	}
 
 	switch a {
@@ -220,13 +228,12 @@ func (m *Menu) Lines() []string {
 		out[firstItem+int(it)*itemStep] = mark + " " + m.row(it)
 	}
 
-	copy(out[notesRow:], []string{
-		"Lives and the bonus apply",
-		"from the next game.",
-		"",
-		"Arrows and Enter, or tap",
-		"< and >. Esc or S closes.",
-	})
+	how := []string{"Arrows and Enter, or tap", "< and >. Esc or S closes."}
+	if m.touch {
+		how = []string{"< or > changes or chooses,", "NEXT moves down."}
+	}
+
+	copy(out[notesRow:], append([]string{"Lives and the bonus apply", "from the next game.", ""}, how...))
 
 	return out
 }
@@ -279,7 +286,7 @@ func About() []string {
 		lines = append(append(lines, font.Wrap(p, columns)...), "")
 	}
 
-	return append(lines, centre("Tap or press Esc"))
+	return append(lines, centre("Press or tap to go back"))
 }
 
 // change steps an item's value by dir (-1 or 1), stopping at the ends,

@@ -51,8 +51,9 @@ const (
 
 // screenWithPad is the screen view with touch buttons: under the picture
 // in a portrait window, either side of it in a landscape one. Left and
-// right are for the left thumb, fire for the right; coin and the start
-// buttons are smaller, above them.
+// right are for the left thumb, fire for the right; the start buttons
+// (together, on the left) and the coin (on the right) are smaller, above
+// them.
 func screenWithPad(w, h int) layout {
 	if h > w {
 		padH := int(float64(h) * padPortraitShare)
@@ -64,7 +65,7 @@ func screenWithPad(w, h int) layout {
 		half := big.Min.X + big.Dx()/2
 
 		return layout{view: ViewScreen, tube: tube, pad: touchPad{buttons: append(
-			cells(small, padCoin, padStart1, padStart2),
+			sameSize(cells(small, padStart1, padStart2, padGap, padCoin)),
 			append(
 				cells(image.Rect(big.Min.X, big.Min.Y, half, big.Max.Y), padLeft, padRight),
 				cells(image.Rect(half, big.Min.Y, big.Max.X, big.Max.Y), padFire)...)...,
@@ -80,12 +81,31 @@ func screenWithPad(w, h int) layout {
 	top := func(r image.Rectangle) image.Rectangle { return image.Rect(r.Min.X, r.Min.Y, r.Max.X, smallH) }
 	bottom := func(r image.Rectangle) image.Rectangle { return image.Rect(r.Min.X, smallH, r.Max.X, r.Max.Y) }
 
-	buttons := cells(top(left), padCoin, padStart1)
-	buttons = append(buttons, cells(top(right), padStart2)...)
+	// The start buttons together on the left, the coin at the right.
+	buttons := sameSize(append(cells(top(left), padStart1, padStart2), cells(top(right), padGap, padCoin)...))
 	buttons = append(buttons, cells(bottom(left), padLeft, padRight)...)
 	buttons = append(buttons, cells(bottom(right), padFire)...)
 
 	return layout{view: ViewScreen, tube: tube, pad: touchPad{buttons: buttons}}
+}
+
+// forMenu is the pad while the settings card shows: < and > change the
+// value and FIRE, labelled NEXT, goes to the next item; the coin and start
+// buttons, which do nothing there, are left out.
+func (p touchPad) forMenu() touchPad {
+	var out touchPad
+
+	for _, b := range p.buttons {
+		switch b.id {
+		case cabinet.Left, cabinet.Right:
+			out.buttons = append(out.buttons, b)
+		case cabinet.Fire:
+			b.label = "NEXT"
+			out.buttons = append(out.buttons, b)
+		}
+	}
+
+	return out
 }
 
 // The touch buttons.
@@ -96,23 +116,49 @@ var (
 	padLeft   = padButton{id: cabinet.Left, label: "<"}     //nolint:gochecknoglobals // read-only
 	padRight  = padButton{id: cabinet.Right, label: ">"}    //nolint:gochecknoglobals // read-only
 	padFire   = padButton{id: cabinet.Fire, label: "FIRE"}  //nolint:gochecknoglobals // read-only
+	// padGap takes a cell and leaves it empty.
+	padGap = padButton{} //nolint:gochecknoglobals // read-only
 )
 
 // cells splits area into equal cells side by side, one per button, each
-// button a square filling padFill of its cell, centred.
+// button a square filling padFill of its cell, centred; a padGap's cell
+// stays empty.
 func cells(area image.Rectangle, buttons ...padButton) []padButton {
-	out := make([]padButton, len(buttons))
+	out := make([]padButton, 0, len(buttons))
 
 	for i, b := range buttons {
+		if b.id == "" {
+			continue
+		}
+
 		x0 := area.Min.X + area.Dx()*i/len(buttons)
 		x1 := area.Min.X + area.Dx()*(i+1)/len(buttons)
 		side := int(float64(min(x1-x0, area.Dy())) * padFill)
 		cx, cy := (x0+x1)/2, area.Min.Y+area.Dy()/2
 		b.r = image.Rect(cx-side/2, cy-side/2, cx+side/2, cy+side/2)
-		out[i] = b
+		out = append(out, b)
 	}
 
 	return out
+}
+
+// sameSize shrinks the buttons to the smallest of them, each keeping its
+// centre: the coin and start buttons are one size, however their cells
+// fall.
+func sameSize(buttons []padButton) []padButton {
+	side := 0
+	for i, b := range buttons {
+		if i == 0 || b.r.Dx() < side {
+			side = b.r.Dx()
+		}
+	}
+
+	for i, b := range buttons {
+		c := b.r.Min.Add(b.r.Size().Div(2))
+		buttons[i].r = image.Rect(c.X-side/2, c.Y-side/2, c.X+side/2, c.Y+side/2)
+	}
+
+	return buttons
 }
 
 // Touch button colours.
