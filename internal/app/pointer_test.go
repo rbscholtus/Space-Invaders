@@ -108,6 +108,39 @@ func TestTrackerDoubleTap(t *testing.T) {
 	}
 }
 
+// The mouse inserts a coin with one click on the plate, every click; a
+// finger needs a double tap.
+func TestMouseClickOnPlate(t *testing.T) {
+	t.Parallel()
+
+	click := func(x, y int) [][]contact {
+		return [][]contact{{{id: mouseContact, at: image.Pt(x, y)}}, {{id: mouseContact, at: image.Pt(x, y)}}, nil}
+	}
+
+	tr := newTracker(10)
+	clicks := 0
+
+	for _, f := range append(click(500, 950), click(500, 950)...) {
+		_, g := tr.update(f, testTarget)
+		if g.click == areaPlate {
+			clicks++
+		}
+
+		if g.double != "" {
+			t.Errorf("two clicks on the plate: a double click too")
+		}
+	}
+
+	if clicks != 2 {
+		t.Errorf("two clicks on the plate: %d coins, want 2", clicks)
+	}
+
+	// Elsewhere, the mouse double-clicks as a finger double-taps.
+	if _, doubles, _ := run(newTracker(10), append(click(500, 500), click(500, 500)...)...); len(doubles) != 1 {
+		t.Errorf("a double click elsewhere: %v", doubles)
+	}
+}
+
 func TestTrackerPinch(t *testing.T) {
 	t.Parallel()
 

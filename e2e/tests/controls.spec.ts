@@ -25,12 +25,17 @@ test("holding the mouse on a button holds it", async ({ page }) => {
   await expect.poll(async () => (await appState(page)).held, { intervals: [100] }).toBe("");
 });
 
-test("a double-click on the instruction plate inserts a coin", async ({ page }) => {
+test("a click on the instruction plate inserts a coin, every click", async ({ page }) => {
   const lay = await cabinet(page);
   const plate = middle(lay.targets.plate);
 
-  await doubleClick(page, plate.x, plate.y);
+  await mouseDown(page, plate.x, plate.y);
+  await page.waitForTimeout(60);
+  await page.mouse.up();
   await expect.poll(async () => (await appState(page)).coins, { intervals: [100] }).toBe(1);
+
+  await doubleClick(page, plate.x, plate.y);
+  await expect.poll(async () => (await appState(page)).coins, { intervals: [100] }).toBe(3);
 });
 
 test("Ctrl with + and − zooms, and a double-click goes back to the frame", async ({ page }) => {

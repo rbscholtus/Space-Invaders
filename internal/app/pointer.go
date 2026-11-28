@@ -43,7 +43,8 @@ const (
 
 // gestures is what happened this frame, besides the controls held.
 type gestures struct {
-	double string  // the area double-tapped, or ""
+	click  string  // the area clicked once with the mouse, or ""
+	double string  // the area double-tapped or double-clicked, or ""
 	zoom   float64 // how much the fingers zoomed in (out when negative)
 }
 
@@ -123,6 +124,15 @@ func (t *tracker) ended(contacts []contact, at func(image.Point) target, g *gest
 		}
 
 		area := at(p.start).area
+
+		// A mouse click on the plate is a coin each time: a mouse doesn't
+		// touch things by accident, as a finger may.
+		if id == mouseContact && area == areaPlate {
+			g.click = area
+
+			continue
+		}
+
 		d := p.start.Sub(t.lastTap)
 
 		if t.lastFrame > 0 && t.frame-t.lastFrame <= doubleFrames && area == t.lastArea &&

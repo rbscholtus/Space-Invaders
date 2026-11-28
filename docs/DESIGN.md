@@ -624,8 +624,9 @@ directly than the demo did.
 - **Double tap or double-click (M5c; the settings in M5d):** on the
   marquee, the settings; on the instruction plate (`plate` in
   `cabinet.json`), a coin (a single tap does nothing, so a stray touch
-  costs nothing); anywhere else, back to the frame and the auto view.
-  Cmd/Ctrl+0 does the same. The
+  costs nothing; with the mouse every single click is a coin, as a mouse
+  doesn't touch things by accident); anywhere else, back to the frame and
+  the auto view. Cmd/Ctrl+0 does the same. The
   coin door isn't in the frame, so this is how touch players insert coins
   and open the settings.
 - **Overrides:** `-view=auto|cabinet|screen` (desktop flag), `?view=...`
@@ -788,6 +789,7 @@ at 1680×1920. Phones are still to be measured.
 | `F` | Forget the remembered ROMs and HI-SCORE, and go back to the ROM screen |
 | `V` | Switch between the cabinet and the picture alone (§11.1) |
 | Cmd/Ctrl with `+` / `−` / `0`, scrolling | Zoom in / out / back to the frame (§11.1) |
+| `F3` | Outline where the controls answer to the mouse and touch |
 | `F1` | Stats overlay |
 
 **Coins:**
@@ -821,6 +823,10 @@ either side of it when sideways. They show when the browser reports a
 touch screen, or after the first touch.
 
 The keyboard, the mouse and touch, and gamepads are OR-ed (`Keys.Or`).
+**Outlines** (`F3`, `-targets`, `?targets`) show where every control and
+area answers, to check them by eye: cyan the hit areas, red the drawn
+controls and the picture, yellow the plate and the marquee, green the
+frame, magenta the touch screens' closest zoom.
 The browser tests read the controls held and the coins inserted from
 `window.invadersState`.
 

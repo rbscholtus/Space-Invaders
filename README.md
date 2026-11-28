@@ -65,9 +65,10 @@ you press `F`.
 | `V` | The cabinet, or the picture alone (remembered) |
 | Cmd/Ctrl `+` `−`, scrolling | Zoom in and out; Cmd/Ctrl `0` goes back |
 
-**Mouse and touch:** press the cabinet's buttons. Double-click or double-tap
-the instruction plate on the control panel to insert a coin, and anywhere
-else to get back to the usual view. Pinch to zoom: zoomed in past the
+**Mouse and touch:** press the cabinet's buttons. Click the instruction
+plate on the control panel to insert a coin (double-tap it on a touch
+screen), and double-click or double-tap anywhere else to get back to the
+usual view. Pinch to zoom: zoomed in past the
 cabinet's buttons, a phone shows the picture with big touch buttons.
 
 **Gamepads:** the d-pad or stick to move, A to fire, Select for a coin,

@@ -55,6 +55,9 @@ type Options struct {
 	ViewGiven bool
 	// Art reads the cabinet's images; nil shows the picture alone.
 	Art ArtFetcher
+	// Outlines shows where the controls answer (-targets, ?targets; F3
+	// switches it).
+	Outlines bool
 	// OnError is told about problems that don't stop the game, such as
 	// no audio device (the game then runs silently).
 	OnError func(error)
@@ -209,6 +212,10 @@ func (g *Game) Draw(dst *ebiten.Image) {
 	g.monitor.SetScreen(g.lay.tube)
 	g.monitor.Draw(dst, g.ticks)
 	g.pad.draw(dst, g.lay.pad, g.keys)
+
+	if g.settings.Outlines {
+		g.drawOutlines(dst)
+	}
 }
 
 // newMonitor makes the renderer in the chosen mode. If the CRT shaders
@@ -265,7 +272,8 @@ func gesture() bool {
 
 // handleKeys handles the keys that aren't the cabinet's controls (DESIGN
 // §13): P pause, M mute, - and = volume, O open ROM files, F forget them,
-// V switch between the cabinet and the picture alone.
+// V switch between the cabinet and the picture alone, F3 the outlines, and
+// zooming.
 func (g *Game) handleKeys() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyV) && g.cabinet.cab != nil {
 		if g.lay.view == ViewCabinet {
@@ -273,6 +281,10 @@ func (g *Game) handleKeys() {
 		} else {
 			g.setView(ViewCabinet)
 		}
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyF3) {
+		g.settings.Outlines = !g.settings.Outlines
 	}
 
 	if g.handleZoomKeys() {

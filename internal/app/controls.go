@@ -144,6 +144,10 @@ func (g *Game) pointer() input.Keys {
 
 	keys, gs := g.ptr.tracker.update(g.ptr.contacts, g.target)
 
+	if gs.click == areaPlate {
+		g.ptr.coinLeft = coinTapFrames
+	}
+
 	switch gs.double {
 	case areaPlate:
 		g.ptr.coinLeft = coinTapFrames
