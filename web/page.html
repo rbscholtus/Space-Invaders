@@ -21,6 +21,11 @@
   }
   html, body { height: 100%; margin: 0; }
   body { background: var(--night); color: var(--ink); font-family: var(--mono); overflow: hidden; }
+  /* Touches are the game's: no browser panning, pinch or double-tap zoom,
+     text selection or callouts (the app zooms its cabinet itself). */
+  html, body, canvas {
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
   #loader {
     position: fixed; inset: 0; display: grid; place-items: center;
     padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
@@ -39,8 +44,8 @@
 <body>
 <div id="loader">
   <div class="card">
-    <h1>SPACE INVADERS EMULATOR</h1>
-    <p>The 1978 Midway 8080 arcade board, emulated in Go and WebAssembly. Bring your own ROMs: the MAME <em>invaders</em> set.</p>
+    <h1>1978 INVASION</h1>
+    <p>A Space Invaders emulator: the 1978 Midway 8080 arcade board, in Go and WebAssembly. Bring your own ROMs: the MAME <em>invaders</em> set.</p>
     <div class="bar" aria-hidden="true"><span id="bar"></span></div>
     <div id="status" role="status">Warming up the monitor…</div>
   </div>
@@ -48,6 +53,18 @@
 
 <script>
 /*__WASM_EXEC__*/
+</script>
+<script>
+// The app zooms its cabinet itself, with Cmd/Ctrl and + − 0, Ctrl+scroll
+// (a trackpad's pinch) and a pinch on touch screens: stop the browser
+// zooming the page instead. The app still sees the keys and the wheel.
+addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && ["=", "+", "-", "_", "0"].includes(e.key)) e.preventDefault();
+}, { capture: true });
+addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  addEventListener(type, (e) => e.preventDefault()); // Safari's own pinch
+}
 </script>
 <script>
 (async () => {

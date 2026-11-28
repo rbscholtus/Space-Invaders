@@ -66,6 +66,21 @@ func TestNoPickerWithoutIt(t *testing.T) {
 	}
 }
 
+// On touch screens a tap on the picture opens the picker, and the screen
+// says so.
+func TestTapToOpen(t *testing.T) {
+	t.Parallel()
+
+	f := romscreen.New(false)
+	f.OfferTap()
+	f.Restored(nil, false, nil)
+
+	text := strings.Join(f.Lines(), " ")
+	if !strings.Contains(text, "tap here to open") || strings.Contains(text, "press O") {
+		t.Errorf("lines %q: want the tap, not the key", text)
+	}
+}
+
 func TestStorageProblem(t *testing.T) {
 	t.Parallel()
 

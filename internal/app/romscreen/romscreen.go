@@ -51,6 +51,7 @@ type Flow struct {
 	mode    Mode
 	message string
 	canPick bool
+	canTap  bool // a tap on the picture opens the file picker (touch screens)
 	set     romset.Set
 }
 
@@ -59,6 +60,10 @@ type Flow struct {
 func New(canPick bool) *Flow {
 	return &Flow{mode: Loading, canPick: canPick, set: romset.Invaders()}
 }
+
+// OfferTap says that a tap on the picture opens the file picker, as on
+// touch screens, where O can't be pressed.
+func (f *Flow) OfferTap() { f.canTap = true }
 
 // Mode returns where the flow is.
 func (f *Flow) Mode() Mode { return f.mode }
@@ -159,8 +164,11 @@ func (f *Flow) Lines() []string {
 		"files) on this window.",
 	}
 
-	if f.canPick {
+	switch {
+	case f.canPick:
 		lines = append(lines, "", "Or press O to open them.")
+	case f.canTap:
+		lines = append(lines, "", "Or tap here to open them.")
 	}
 
 	if f.message != "" {

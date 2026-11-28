@@ -9,7 +9,7 @@
 //
 // Keys: 5 or C coin, 1 and 2 start, ←/→ (or A/D) move, Space (or ↑/W)
 // fire, P pause, M mute, - and = volume, V cabinet or picture alone, F
-// forget the remembered ROMs.
+// forget the remembered ROMs, F3 outline the controls.
 package main
 
 import (
@@ -76,6 +76,7 @@ func cli(args []string, stderr io.Writer, run func(app.Options) error) int {
 	shader := fs.String("shader", "crt", "how the picture is drawn: crt (the monitor) or clean (pixel for pixel)")
 	viewName := fs.String("view", "auto", "what the window shows: cabinet, screen (the picture alone) "+
 		"or auto (by the window's size)")
+	targets := fs.Bool("targets", false, "outline where the controls answer to the mouse and touch (F3 switches)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "usage: invaders [flags]")
 		fs.PrintDefaults()
@@ -115,6 +116,7 @@ func cli(args []string, stderr io.Writer, run func(app.Options) error) int {
 		View:        view,
 		ViewGiven:   viewInURL || given(fs, "view"),
 		Art:         readArt,
+		Outlines:    *targets || platform.URLParams().Targets,
 		OnError:     func(err error) { fmt.Fprintln(stderr, "invaders:", err) },
 	}
 

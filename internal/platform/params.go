@@ -12,4 +12,6 @@ type Params struct {
 	// View is "auto", "cabinet" or "screen", "" when not given. The app
 	// checks the name.
 	View string
+	// Targets outlines where the controls answer (?targets).
+	Targets bool
 }

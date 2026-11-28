@@ -216,6 +216,8 @@ func TestBuild(t *testing.T) {
 	rc.Marquee = insert{Source: "marquee", From: rectJSON{W: 320, H: 80}, To: rectJSON{X: 40, Y: 40, W: 320, H: 80}}
 	rc.Screen = rectJSON{X: 150, Y: 170, W: 100, H: 180}
 	rc.Frame = rectJSON{X: 10, Y: 10, W: 380, H: 480}
+	rc.Reach = rectJSON{X: 40, Y: 150, W: 300, H: 340}
+	rc.Plate = rectJSON{X: 60, Y: 470, W: 60, H: 15}
 	rc.Controls = []controlRec{
 		{ID: cabinet.Left, Kind: cabinet.Button, CX: 80, CY: 450, R: 15},
 		{ID: cabinet.Right, Kind: cabinet.Button, CX: 130, CY: 450, R: 15},

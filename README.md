@@ -7,7 +7,8 @@ to install**, and on the desktop. It looks like an upright arcade cabinet
 screen overlay and the moon backdrop; on small screens, simply the screen.
 
 > **Status:** playable, with sound, in the browser and on the desktop, in its
-> cabinet. Touch and gamepad controls are next, then settings. The plan is in
+> cabinet, with the keyboard, the mouse, touch or a gamepad. Settings are
+> next. The plan is in
 > [docs/DESIGN.md](docs/DESIGN.md) and the milestones in
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -16,8 +17,8 @@ screen overlay and the moon backdrop; on small screens, simply the screen.
 Open **<https://rbscholtus.github.io/Space-Invaders/>** in a current
 Chrome, Firefox, Edge or Safari, and drop your `invaders.zip` on the page
 (or press `O` to pick it). It's remembered for your next visit; `F` forgets
-it. Nothing is uploaded: the ROMs stay in your browser. For now it's played
-with the keyboard; touch controls come with the cabinet.
+it. Nothing is uploaded: the ROMs stay in your browser. On a phone or
+tablet, tap the screen to pick the file.
 
 ## Playing it on the desktop
 
@@ -62,8 +63,16 @@ you press `F`.
 | `O` | Open your ROM files (browser, on the ROM screen) |
 | `F` | Forget the remembered ROMs and HI-SCORE |
 | `V` | The cabinet, or the picture alone (remembered) |
+| Cmd/Ctrl `+` `−`, scrolling | Zoom in and out; Cmd/Ctrl `0` goes back |
 
-On touch screens, the cabinet's buttons and coin slot will be the controls.
+**Mouse and touch:** press the cabinet's buttons. Click the instruction
+plate on the control panel to insert a coin (double-tap it on a touch
+screen), and double-click or double-tap anywhere else to get back to the
+usual view. Pinch to zoom: zoomed in past the
+cabinet's buttons, a phone shows the picture with big touch buttons.
+
+**Gamepads:** the d-pad or stick to move, A to fire, Select for a coin,
+Start for one player and Y for two.
 
 ## The Java version
 

@@ -604,12 +604,12 @@ directly than the demo did.
   all of it shows (a phone held upright), the cabinet is centred, with as
   much room above as below. Compared with the whole cabinet, that makes the
   picture about 1.5× as big in a landscape window.
-  In M5c the player can zoom from there (below).
+  The player can zoom from there (below).
 - **Auto:** "Screen" when the frame would make the picture less than 160
   CSS pixels tall, as on a phone held sideways ⚠ tune on devices. (The
   first plan, 512 real pixels, chose the screen view on most laptops.)
-- **Zoom (M5c, decided).** The player zooms between the whole cabinet and
-  a limit: the desktop's usual keys (Cmd/Ctrl with `+`, `−`, `0`) and
+- **Zoom (M5c, `internal/app/controls.go`).** The player zooms between the
+  whole cabinet and a limit, one number from -1 through 0 (the frame) to 1: the desktop's usual keys (Cmd/Ctrl with `+`, `−`, `0`) and
   Ctrl+scroll (how a Mac trackpad's pinch reaches the browser; the page
   stops the browser zooming itself), and a pinch on touch screens. On the
   desktop the limit is the picture alone (the screen view). On touch
@@ -617,10 +617,16 @@ directly than the demo did.
   Zooming in past that shows the screen view with its own touch buttons,
   which gives phones in portrait the biggest picture. A pinch only counts
   when both fingers start away from the buttons, as moving and firing is
-  two fingers too. The zoom is remembered.
-- **Double tap or double-click (M5c, M5d, decided):** on the marquee, the
-  settings; on the instruction plate, a coin (a single tap does nothing,
-  so a stray touch costs nothing); anywhere else, back to the frame. The
+  two fingers too. Plain scrolling zooms too, as nothing else scrolls (and
+  the desktop program gets no trackpad pinch). Switching to the screen view
+  and back takes a little overshoot, as a pinch wobbles. The zoom is
+  remembered, once it stops changing.
+- **Double tap or double-click (M5c; the settings in M5d):** on the
+  marquee, the settings; on the instruction plate (`plate` in
+  `cabinet.json`), a coin (a single tap does nothing, so a stray touch
+  costs nothing; with the mouse every single click is a coin, as a mouse
+  doesn't touch things by accident); anywhere else, back to the frame and
+  the auto view. Cmd/Ctrl+0 does the same. The
   coin door isn't in the frame, so this is how touch players insert coins
   and open the settings.
 - **Overrides:** `-view=auto|cabinet|screen` (desktop flag), `?view=...`
@@ -782,6 +788,8 @@ at 1680×1920. Phones are still to be measured.
 | `O` | Open the ROM files (browser file picker), on the ROM screen |
 | `F` | Forget the remembered ROMs and HI-SCORE, and go back to the ROM screen |
 | `V` | Switch between the cabinet and the picture alone (§11.1) |
+| Cmd/Ctrl with `+` / `−` / `0`, scrolling | Zoom in / out / back to the frame (§11.1) |
+| `F3` | Outline where the controls answer to the mouse and touch |
 | `F1` | Stats overlay |
 
 **Coins:**
@@ -799,12 +807,37 @@ at 1680×1920. Phones are still to be measured.
 taking turns: the upright board wires port 2's player 2 bits to player 1's
 controls (MAME `invaders_in2_control_r`). The emulator does the same.
 
-**Touch:** in screen view, on-screen left/right/fire, coin, 1P and 2P.
-In cabinet view, the cabinet's own buttons are the controls. Multi-touch,
-so moving and firing work together (as in Chippie's remote).
+**The mouse and touch** (M5c, `internal/app/pointer.go`, plain Go with
+tests). In the cabinet view the cabinet's own buttons are the controls:
+held while a finger or the mouse is on them, every finger counting, so
+moving and firing work together. Each answers within at least 22 CSS
+pixels of its centre (44 pt), the nearest winning. A finger only presses
+buttons if it went down on one; one that starts elsewhere may be a pinch.
+The coin slots take a coin when tapped (when zoomed out enough to see
+them), and a double tap on the instruction plate inserts one.
 
-**Gamepads:** Ebitengine's standard gamepad layout: d-pad/stick to move, A to
-fire, Select = coin, Start = 1P start.
+In the screen view on a touch screen there are touch buttons, drawn in
+code: under the picture when the window is upright (coin, 1P and 2P
+above; left and right for the left thumb, a big fire for the right), and
+either side of it when sideways. They show when the browser reports a
+touch screen, or after the first touch.
+
+The keyboard, the mouse and touch, and gamepads are OR-ed (`Keys.Or`).
+**Outlines** (`F3`, `-targets`, `?targets`) show where every control and
+area answers, to check them by eye: cyan the hit areas, red the drawn
+controls and the picture, yellow the plate and the marquee, green the
+frame, magenta the touch screens' closest zoom.
+The browser tests read the controls held and the coins inserted from
+`window.invadersState`.
+
+**Opening ROMs on touch screens:** phones open the file picker only
+inside the tap itself, and the app acts a frame later. So while the ROM
+screen asks for ROMs, a transparent file input lies over the picture
+(`platform.TapToPick`), and the screen says "Or tap here to open them".
+
+**Gamepads:** Ebitengine's standard gamepad layout: the d-pad or the left
+stick move, A fires, Select is the coin, Start starts one player and Y
+two.
 
 **Tilt:** the game software handles a tilt bit (port 2 bit 2), but the
 Midway board doesn't connect it (MAME). The `T` key sets it anyway, as a
@@ -1081,7 +1114,8 @@ speed.
 
 **Size** (M4, Go 1.27.4, Ebitengine 2.10.6, `-trimpath -ldflags="-s -w"`):
 `invaders-gz.wasm` is 3,429 KB (14,540 KB unpacked); 3,538 KB since M5b,
-which added the JPEG and PNG decoders for the cabinet's art. The art itself
+which added the JPEG and PNG decoders for the cabinet's art; 3,615 KB since
+M5c (Ebitengine's vector drawing, for the touch buttons). The art itself
 is fetched separately: `@1x` with the backdrop and the pressed buttons is
 about 0.3 MB, `@2x` about 0.45 MB. Nearly all of it is
 the Go runtime and Ebitengine; there is no `net/http` (CI checks) and no font

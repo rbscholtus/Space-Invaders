@@ -19,5 +19,17 @@ export default defineConfig({
     url: "http://127.0.0.1:8124/",
     reuseExistingServer: !process.env.CI,
   },
-  projects: [{ name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 900, height: 700 } } }],
+  projects: [
+    {
+      name: "desktop",
+      testIgnore: /touch\.spec/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 900, height: 700 } },
+    },
+    {
+      // A phone held upright, with touch (M5c): only the touch tests.
+      name: "phone",
+      testMatch: /touch\.spec/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+    },
+  ],
 });

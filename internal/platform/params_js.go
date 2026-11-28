@@ -24,6 +24,7 @@ func URLParams() Params {
 
 	p.Shader = q.Get("shader")
 	p.View = q.Get("view")
+	p.Targets = q.Has("targets")
 
 	return p
 }
