@@ -10,6 +10,7 @@ import (
 
 	"github.com/rbscholtus/Space-Invaders/internal/app"
 	"github.com/rbscholtus/Space-Invaders/internal/invaders"
+	"github.com/rbscholtus/Space-Invaders/internal/platform"
 	"github.com/rbscholtus/Space-Invaders/internal/testrig"
 )
 
@@ -115,5 +116,30 @@ func TestCLIWithROMs(t *testing.T) {
 	if code := cli([]string{"-roms", path}, &stderr, func(app.Options) error { return errWindow }); code != exitFail ||
 		!strings.Contains(stderr.String(), "window failed") {
 		t.Errorf("exit code %d, stderr %q; want the window's error", code, stderr.String())
+	}
+}
+
+// The URL's parameters match the flags, and say they were given, so they
+// win over what the app remembers; bad ones are ignored.
+func TestFromURL(t *testing.T) {
+	t.Parallel()
+
+	opts := app.Options{DIPs: invaders.DIPs{Lives: 3}, Volume: 0.5}
+	fromURL(&opts, platform.Params{Volume: 30, View: "screen", Lives: 5, Bonus1000: true, Targets: true})
+
+	if opts.DIPs != (invaders.DIPs{Lives: 5, BonusAt1000: true}) || !opts.LivesGiven || !opts.BonusGiven {
+		t.Errorf("lives and bonus: %+v, given %v %v", opts.DIPs, opts.LivesGiven, opts.BonusGiven)
+	}
+
+	if opts.Volume != 0.3 || !opts.VolumeGiven || opts.View != app.ViewScreen || !opts.ViewGiven || !opts.Outlines {
+		t.Errorf("volume %g (%v), view %v (%v), outlines %v", opts.Volume, opts.VolumeGiven, opts.View,
+			opts.ViewGiven, opts.Outlines)
+	}
+
+	none := app.Options{DIPs: invaders.DIPs{Lives: 4}}
+	fromURL(&none, platform.Params{Volume: -1, View: "nonsense", Lives: 9})
+
+	if none.DIPs.Lives != 4 || none.LivesGiven || none.ViewGiven || none.VolumeGiven || none.BonusGiven {
+		t.Errorf("bad or missing parameters changed the options: %+v", none)
 	}
 }

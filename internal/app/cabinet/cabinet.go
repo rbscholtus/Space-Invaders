@@ -129,8 +129,8 @@ type Cabinet struct {
 	// Reach is the most a touch screen zooms in to: the picture and the
 	// buttons, which are the controls there.
 	Reach Rect `json:"reach"`
-	// Plate is the instruction plate on the control panel: a double tap
-	// or click on it inserts a coin.
+	// Plate is the instruction plate on the control panel: a tap or click
+	// on it inserts a coin.
 	Plate    Rect      `json:"plate"`
 	Controls []Control `json:"controls"`
 }

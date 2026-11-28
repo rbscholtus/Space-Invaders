@@ -25,6 +25,11 @@ func URLParams() Params {
 	p.Shader = q.Get("shader")
 	p.View = q.Get("view")
 	p.Targets = q.Has("targets")
+	p.Bonus1000 = q.Has("bonus1000")
+
+	if v, err := strconv.Atoi(q.Get("lives")); err == nil && v >= 3 && v <= 6 {
+		p.Lives = v
+	}
 
 	return p
 }

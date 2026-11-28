@@ -123,3 +123,23 @@ func TestHiScoreRemembered(t *testing.T) {
 		t.Errorf("with nothing remembered, restored %d", n)
 	}
 }
+
+// The DIP switches given at start win; otherwise the saved ones are used.
+func TestSavedDIPs(t *testing.T) {
+	t.Parallel()
+
+	p := memPrefs{prefLives: "5", prefBonus: "1"}
+	def := invaders.DIPs{Lives: 3}
+
+	if got := savedDIPs(p, def, false, false); got != (invaders.DIPs{Lives: 5, BonusAt1000: true}) {
+		t.Errorf("saved: %+v", got)
+	}
+
+	if got := savedDIPs(p, invaders.DIPs{Lives: 4}, true, true); got != (invaders.DIPs{Lives: 4}) {
+		t.Errorf("given win: %+v", got)
+	}
+
+	if got := savedDIPs(memPrefs{prefLives: "9"}, def, false, false); got != def {
+		t.Errorf("a bad saved value: %+v", got)
+	}
+}

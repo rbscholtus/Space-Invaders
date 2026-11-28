@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/rbscholtus/Space-Invaders/internal/app/input"
+	"github.com/rbscholtus/Space-Invaders/internal/invaders"
 	"github.com/rbscholtus/Space-Invaders/internal/platform"
 )
 
@@ -28,9 +29,14 @@ func (g *Game) publishState() {
 		Shader  string `json:"shader"`
 		Held    string `json:"held"`
 		Coins   int    `json:"coins"`
+		Menu    string `json:"menu"`
+		Lives   int    `json:"lives"`
+		Bonus   int    `json:"bonus"`
+		Volume  int    `json:"volume"`
 	}{
 		g.flow.Mode().String(), g.flow.Message(), hiScore, g.monitor.Mode().String(),
-		heldNames(g.keys), g.ptr.coins,
+		heldNames(g.keys), g.ptr.coins, g.menu.Page(), g.settings.DIPs.Lives, bonusAt(g.settings.DIPs),
+		int(g.stream.Volume()*100 + 0.5),
 	})
 	if err != nil || string(state) == g.state {
 		return
@@ -38,6 +44,15 @@ func (g *Game) publishState() {
 
 	g.state = string(state)
 	platform.PublishState(g.state)
+}
+
+// bonusAt is the score the bonus life comes at.
+func bonusAt(d invaders.DIPs) int {
+	if d.BonusAt1000 {
+		return 1000
+	}
+
+	return 1500
 }
 
 // heldNames lists the controls held, as "left fire".

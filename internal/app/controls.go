@@ -22,7 +22,7 @@ const (
 	minTouchTarget = 22
 	// tapSlop is how far, in CSS pixels, a tap may move.
 	tapSlop = 10
-	// coinTapFrames is how long a double tap on the instruction plate
+	// coinTapFrames is how long a tap on the instruction plate
 	// holds the coin.
 	coinTapFrames = 3
 
@@ -47,7 +47,7 @@ type pointerState struct {
 	pads     []ebiten.GamepadID
 	touched  bool // a touch screen: the browser says so, or a finger was seen
 
-	coinLeft int  // frames the coin stays held after a double tap on the plate
+	coinLeft int  // frames the coin stays held after a tap on the plate
 	coins    int  // coins inserted so far, for the browser tests
 	coinWas  bool // the coin was held last frame
 
@@ -144,16 +144,18 @@ func (g *Game) pointer() input.Keys {
 
 	keys, gs := g.ptr.tracker.update(g.ptr.contacts, g.target)
 
-	if gs.click == areaPlate {
+	switch gs.click {
+	case areaPlate:
 		g.ptr.coinLeft = coinTapFrames
+	case areaLock:
+		g.openSettings()
 	}
 
 	switch gs.double {
-	case areaPlate:
-		g.ptr.coinLeft = coinTapFrames
 	case areaElsewhere:
 		g.resetView()
-	case areaMarquee: // the settings, in M5d
+	case areaMarquee:
+		g.openSettings()
 	}
 
 	g.zoomBy(gs.zoom)
@@ -181,7 +183,11 @@ func (g *Game) target(pt image.Point) target {
 	x := float64(pt.X-l.cabinet.Min.X) / l.k
 	y := float64(pt.Y-l.cabinet.Min.Y) / l.k
 
-	if c, ok := cab.HitTest(x, y, minTouchTarget*g.scale/l.k); ok && c.Kind != cabinet.Lock {
+	if c, ok := cab.HitTest(x, y, minTouchTarget*g.scale/l.k); ok {
+		if c.Kind == cabinet.Lock {
+			return target{area: areaLock}
+		}
+
 		return target{control: c.ID}
 	}
 

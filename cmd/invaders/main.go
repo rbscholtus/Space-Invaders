@@ -77,10 +77,7 @@ func cli(args []string, stderr io.Writer, run func(app.Options) error) int {
 	viewName := fs.String("view", "auto", "what the window shows: cabinet, screen (the picture alone) "+
 		"or auto (by the window's size)")
 	targets := fs.Bool("targets", false, "outline where the controls answer to the mouse and touch (F3 switches)")
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: invaders [flags]")
-		fs.PrintDefaults()
-	}
+	fs.Usage = usage(fs, stderr)
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -105,26 +102,36 @@ func cli(args []string, stderr io.Writer, run func(app.Options) error) int {
 		return fail(stderr, err)
 	}
 
-	volumeInURL, viewInURL := fromURL(volume, &mode, &view)
-
 	opts := app.Options{
 		ROMs:        image,
-		VolumeGiven: volumeInURL || given(fs, "volume"),
 		DIPs:        invaders.DIPs{Lives: *lives, BonusAt1000: *bonus1000},
+		LivesGiven:  given(fs, "lives"),
+		BonusGiven:  given(fs, "bonus1000"),
 		Volume:      float64(*volume) / maxVolume,
+		VolumeGiven: given(fs, "volume"),
 		Shader:      mode,
 		View:        view,
-		ViewGiven:   viewInURL || given(fs, "view"),
+		ViewGiven:   given(fs, "view"),
 		Art:         readArt,
-		Outlines:    *targets || platform.URLParams().Targets,
+		Outlines:    *targets,
 		OnError:     func(err error) { fmt.Fprintln(stderr, "invaders:", err) },
 	}
+
+	fromURL(&opts, platform.URLParams())
 
 	if err := run(opts); err != nil {
 		return fail(stderr, err)
 	}
 
 	return exitOK
+}
+
+// usage prints how to call the program.
+func usage(fs *flag.FlagSet, stderr io.Writer) func() {
+	return func() {
+		fmt.Fprintln(stderr, "usage: invaders [flags]")
+		fs.PrintDefaults()
+	}
 }
 
 // fail reports err and returns the exit code for it.
@@ -144,24 +151,30 @@ func given(fs *flag.FlagSet, name string) bool {
 }
 
 // fromURL applies the page's URL parameters in the browser
-// (platform.URLParams; on the desktop there are none), and reports whether
-// they gave the volume and the view.
-func fromURL(volume *int, mode *crt.Mode, view *app.View) (bool, bool) {
-	params := platform.URLParams()
-	if params.Volume >= 0 {
-		*volume = params.Volume
+// (platform.URLParams; on the desktop there are none), which match the
+// flags. Values given win over those the app remembers.
+func fromURL(opts *app.Options, p platform.Params) {
+	if p.Volume >= 0 {
+		opts.Volume, opts.VolumeGiven = float64(p.Volume)/maxVolume, true
 	}
 
-	if m, err := crt.ParseMode(params.Shader); err == nil {
-		*mode = m
+	if m, err := crt.ParseMode(p.Shader); err == nil {
+		opts.Shader = m
 	}
 
-	v, err := app.ParseView(params.View)
-	if err == nil {
-		*view = v
+	if v, err := app.ParseView(p.View); err == nil {
+		opts.View, opts.ViewGiven = v, true
 	}
 
-	return params.Volume >= 0, err == nil
+	if p.Lives >= minLives && p.Lives <= maxLives {
+		opts.DIPs.Lives, opts.LivesGiven = p.Lives, true
+	}
+
+	if p.Bonus1000 {
+		opts.DIPs.BonusAt1000, opts.BonusGiven = true, true
+	}
+
+	opts.Outlines = opts.Outlines || p.Targets
 }
 
 // readArt reads one of the cabinet's images: embedded on the desktop,

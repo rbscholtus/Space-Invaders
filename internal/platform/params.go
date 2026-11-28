@@ -14,4 +14,8 @@ type Params struct {
 	View string
 	// Targets outlines where the controls answer (?targets).
 	Targets bool
+	// Lives is the lives DIP switch, 3–6, or 0 when not given (?lives=).
+	Lives int
+	// Bonus1000 puts the bonus life at 1000 points (?bonus1000).
+	Bonus1000 bool
 }

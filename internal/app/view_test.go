@@ -197,6 +197,27 @@ func TestScreenWithPad(t *testing.T) {
 		if len(ids) != 6 {
 			t.Errorf("%v: buttons %v, want six different ones", size, ids)
 		}
+
+		// The coin and start buttons are one size, and the start buttons
+		// sit together on the left, the coin on the right.
+		small := map[string]image.Rectangle{}
+
+		for _, b := range l.pad.buttons {
+			if b.id == cabinet.Coin1 || b.id == cabinet.Start1 || b.id == cabinet.Start2 {
+				small[b.id] = b.r
+			}
+		}
+
+		coin, one, two := small[cabinet.Coin1], small[cabinet.Start1], small[cabinet.Start2]
+		if coin.Size() != one.Size() || one.Size() != two.Size() {
+			t.Errorf("%v: coin %v, 1P %v, 2P %v: want one size", size, coin.Size(), one.Size(), two.Size())
+		}
+
+		if one.Max.X > two.Min.X || two.Max.X > coin.Min.X || two.Min.X-one.Max.X > one.Dx() ||
+			one.Min.X > size.X/4 || coin.Max.X < size.X*3/4 {
+			t.Errorf("%v: 1P %v, 2P %v, coin %v: want 1P and 2P together at the left, the coin at the right",
+				size, one, two, coin)
+		}
 	}
 }
 
@@ -235,5 +256,32 @@ func TestSavedView(t *testing.T) {
 	p[prefView] = "nonsense"
 	if v := savedView(p, ViewAuto, false); v != ViewAuto {
 		t.Errorf("a bad saved view is ignored: %v", v)
+	}
+}
+
+// While the settings card shows, the pad is < and > and FIRE as NEXT.
+func TestPadForMenu(t *testing.T) {
+	t.Parallel()
+
+	pad := screenWithPad(390*3, 844*3).pad.forMenu()
+
+	got := map[string]string{}
+	for _, b := range pad.buttons {
+		got[b.id] = b.label
+	}
+
+	want := map[string]string{cabinet.Left: "<", cabinet.Right: ">", cabinet.Fire: "NEXT"}
+	if len(got) != len(want) {
+		t.Fatalf("buttons %v, want %v", got, want)
+	}
+
+	for id, label := range want {
+		if got[id] != label {
+			t.Errorf("%s labelled %q, want %q", id, got[id], label)
+		}
+
+		if _, ok := menuPad[id]; !ok {
+			t.Errorf("%s does nothing on the card", id)
+		}
 	}
 }

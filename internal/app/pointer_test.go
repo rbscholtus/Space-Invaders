@@ -69,12 +69,12 @@ func TestTrackerHoldsControls(t *testing.T) {
 func TestTrackerDoubleTap(t *testing.T) {
 	t.Parallel()
 
-	tap := [][]contact{at(500, 950), at(500, 950), nil}
+	tap := [][]contact{at(500, 500), at(500, 500), nil}
 
-	// Two quick taps on the plate are a double tap; one isn't.
+	// Two quick taps are a double tap; one isn't.
 	frames := append(append(append([][]contact{}, tap...), nil, nil), tap...)
-	if _, doubles, _ := run(newTracker(10), frames...); len(doubles) != 1 || doubles[0] != areaPlate {
-		t.Errorf("two taps: %v, want one double tap on the plate", doubles)
+	if _, doubles, _ := run(newTracker(10), frames...); len(doubles) != 1 || doubles[0] != areaElsewhere {
+		t.Errorf("two taps: %v, want one double tap elsewhere", doubles)
 	}
 
 	if _, doubles, _ := run(newTracker(10), tap...); len(doubles) != 0 {
@@ -85,8 +85,8 @@ func TestTrackerDoubleTap(t *testing.T) {
 	slow := append(append([][]contact{}, tap...), make([][]contact, doubleFrames+2)...)
 	slow = append(slow, tap...)
 
-	far := append(append([][]contact{}, tap...), at(800, 950), nil)
-	other := append(append([][]contact{}, tap...), at(500, 500), nil)
+	far := append(append([][]contact{}, tap...), at(800, 500), nil)
+	other := append(append([][]contact{}, tap...), at(500, 950), nil)
 
 	for name, frames := range map[string][][]contact{"slow": slow, "far": far, "other areas": other} {
 		if _, doubles, _ := run(newTracker(10), frames...); len(doubles) != 0 {
@@ -97,7 +97,7 @@ func TestTrackerDoubleTap(t *testing.T) {
 	// A press held too long, or dragged, isn't a tap.
 	long := append(make([][]contact, 0), tap[:1]...)
 	for range tapFrames + 2 {
-		long = append(long, at(500, 950))
+		long = append(long, at(500, 500))
 	}
 
 	long = append(long, nil)
@@ -108,36 +108,38 @@ func TestTrackerDoubleTap(t *testing.T) {
 	}
 }
 
-// The mouse inserts a coin with one click on the plate, every click; a
-// finger needs a double tap.
-func TestMouseClickOnPlate(t *testing.T) {
+// A click or a tap on the plate inserts a coin, every one: a double tap
+// is two coins, not a double tap.
+func TestTapOnPlate(t *testing.T) {
 	t.Parallel()
 
-	click := func(x, y int) [][]contact {
-		return [][]contact{{{id: mouseContact, at: image.Pt(x, y)}}, {{id: mouseContact, at: image.Pt(x, y)}}, nil}
-	}
-
-	tr := newTracker(10)
-	clicks := 0
-
-	for _, f := range append(click(500, 950), click(500, 950)...) {
-		_, g := tr.update(f, testTarget)
-		if g.click == areaPlate {
-			clicks++
+	for name, id := range map[string]int{"mouse": mouseContact, "finger": 1} {
+		click := func(x, y int) [][]contact {
+			return [][]contact{{{id: id, at: image.Pt(x, y)}}, {{id: id, at: image.Pt(x, y)}}, nil}
 		}
 
-		if g.double != "" {
-			t.Errorf("two clicks on the plate: a double click too")
+		tr := newTracker(10)
+		clicks := 0
+
+		for _, f := range append(click(500, 950), click(500, 950)...) {
+			_, g := tr.update(f, testTarget)
+			if g.click == areaPlate {
+				clicks++
+			}
+
+			if g.double != "" {
+				t.Errorf("%s: two taps on the plate: a double tap too", name)
+			}
 		}
-	}
 
-	if clicks != 2 {
-		t.Errorf("two clicks on the plate: %d coins, want 2", clicks)
-	}
+		if clicks != 2 {
+			t.Errorf("%s: two taps on the plate: %d coins, want 2", name, clicks)
+		}
 
-	// Elsewhere, the mouse double-clicks as a finger double-taps.
-	if _, doubles, _ := run(newTracker(10), append(click(500, 500), click(500, 500)...)...); len(doubles) != 1 {
-		t.Errorf("a double click elsewhere: %v", doubles)
+		// Elsewhere, a double click or tap is a double tap.
+		if _, doubles, _ := run(newTracker(10), append(click(500, 500), click(500, 500)...)...); len(doubles) != 1 {
+			t.Errorf("%s: a double tap elsewhere: %v", name, doubles)
+		}
 	}
 }
 
