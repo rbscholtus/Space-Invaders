@@ -387,8 +387,20 @@ any x position.
 ### 7.5 DIP switches and settings
 
 The board's DIP switches (lives, bonus life, coin info) are settings in the
-app, stored in preferences, and applied on the next power-on. Defaults, as
-in MAME: 3 lives, bonus at 1500, coin info on.
+app (the settings card, §13.1; `-lives`, `-bonus1000`, `?lives=`,
+`?bonus1000`), stored in preferences. Defaults, as in MAME: 3 lives, bonus
+at 1500, coin info on.
+
+**When they apply** (from the ROM, M5d): the game reads port 2 as it goes,
+so `Board.SetDIPs` changes them on a running board, without a power-on.
+
+- **The lives:** `0x08D1` returns them (`IN 2`, `ANI 3`, `ADI 3`). It's
+  called when a game starts (`0x07D1`, which stores them for both players
+  at `0x21FF` and `0x22FF`) and by the attract mode's demo (`0x0B54`). A
+  change applies from the next game.
+- **The bonus life:** read each time the score is checked (`0x093F`); it
+  applies at once.
+- **The coin info:** read as the attract mode shows it (`0x0BB7`).
 
 ### 7.6 What the game does (from the ROM and from running it)
 
@@ -790,6 +802,7 @@ at 1680×1920. Phones are still to be measured.
 | `V` | Switch between the cabinet and the picture alone (§11.1) |
 | Cmd/Ctrl with `+` / `−` / `0`, scrolling | Zoom in / out / back to the frame (§11.1) |
 | `F3` | Outline where the controls answer to the mouse and touch |
+| `S` | The settings card (§13.1) |
 | `F1` | Stats overlay |
 
 **Coins:**
@@ -842,6 +855,33 @@ two.
 **Tilt:** the game software handles a tilt bit (port 2 bit 2), but the
 Midway board doesn't connect it (MAME). The `T` key sets it anyway, as a
 debugging aid; the real cabinet had no tilt.
+
+### 13.1 The settings card (M5d)
+
+"Behind the coin door": `S`, a click or tap on the coin door's lock, or a
+double tap or double-click on the marquee opens it. `internal/app/menu` is
+plain Go with tests: the items, their values, and drawing in the app's
+font into the picture, like the ROM screen, so the overlay colours it
+(the title red, the notes green) and the CRT shows it. While it shows,
+the game waits, silent, and the card has the controls:
+
+| Item | Values | Applies |
+|---|---|---|
+| Lives | 3–6 | from the next game (§7.5) |
+| Bonus life at | 1500 or 1000 | at once |
+| View | auto, cabinet, screen (§11.1) | at once |
+| Volume | 0–100, in tens | at once |
+| Sound | on or off | at once |
+| About | the credits and licences (§19) | |
+| Close | | |
+
+The arrows (or W, A, D), Enter or Space, and Esc, S or Backspace work it;
+so does a gamepad's d-pad, A and B. A tap or click on an item's `<` or `>`
+changes it, and on About or Close acts. Every change is remembered
+(`Prefs`). A value given at start (`-lives`, `?lives=`, `-bonus1000`,
+`?bonus1000`, `-volume`, `?volume=`, `-view`, `?view=`) wins over the
+remembered one, but only until it's changed here. The browser tests read
+what shows and the settings from `window.invadersState`.
 
 ## 14. Sound
 
@@ -1214,7 +1254,7 @@ the game's font or another font.
 notices too (clause 2): `scripts/build.sh` puts `LICENSE`, `LICENSE-MAME`
 and a `NOTICE.txt` (what each covers, the trademark)
 in the site (M4); `release.yml` will do the same for desktop binaries, and
-an "About" screen lists them (M5).
+the settings card's About page lists them (M5d, §13.1).
 
 **The game itself** (its program, graphics and sound design, the name
 "Space Invaders") is Taito's. We ship none of it: players bring their own

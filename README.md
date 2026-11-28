@@ -7,8 +7,7 @@ to install**, and on the desktop. It looks like an upright arcade cabinet
 screen overlay and the moon backdrop; on small screens, simply the screen.
 
 > **Status:** playable, with sound, in the browser and on the desktop, in its
-> cabinet, with the keyboard, the mouse, touch or a gamepad. Settings are
-> next. The plan is in
+> cabinet, with the keyboard, the mouse, touch or a gamepad, and settings. The plan is in
 > [docs/DESIGN.md](docs/DESIGN.md) and the milestones in
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -31,12 +30,25 @@ go run ./cmd/invaders -roms path/to/invaders.zip
 
 `-roms` also takes a folder with the four files. Without it, the emulator
 uses `roms/invaders.zip` if it's there, or the set you loaded last time, or
-asks for one: drop it on the window. `-lives 3`…`6` and `-bonus1000` set
-the DIP switches; `-volume 0`…`100` the sound (default 50; volume and mute
-are remembered). `-shader clean` draws the plain picture instead of the CRT
-monitor (`?shader=clean` in the browser). `-view cabinet` or `-view screen`
-shows the cabinet or the picture alone (`?view=` in the browser); by default
-it depends on the window's size, and `V` switches.
+asks for one: drop it on the window.
+
+## Options
+
+Press `S` (or click the coin door's lock, or double-click the marquee) for
+the settings: lives, the bonus life, the view, the volume and the sound,
+and About. They're remembered. You can also give them at start, on the
+desktop as flags and in the browser in the address (for example
+`?lives=5&bonus1000`):
+
+| Flag | In the browser | |
+|---|---|---|
+| `-lives 3`…`6` | `?lives=3`…`6` | Lives per game (default 3) |
+| `-bonus1000` | `?bonus1000` | The bonus life at 1000 points, not 1500 |
+| `-volume 0`…`100` | `?volume=0`…`100` | The volume (default 50) |
+| `-view auto`, `cabinet`, `screen` | `?view=` | The cabinet, or the picture alone (default: by the window's size) |
+| `-shader crt`, `clean` | `?shader=` | The CRT monitor, or the plain picture |
+| `-targets` | `?targets` | Outline where the controls answer (`F3`) |
+| `-roms` *file or folder* | | Your ROMs (desktop) |
 
 ## ROMs
 
@@ -63,6 +75,7 @@ you press `F`.
 | `O` | Open your ROM files (browser, on the ROM screen) |
 | `F` | Forget the remembered ROMs and HI-SCORE |
 | `V` | The cabinet, or the picture alone (remembered) |
+| `S` | Settings, and About |
 | Cmd/Ctrl `+` `−`, scrolling | Zoom in and out; Cmd/Ctrl `0` goes back |
 
 **Mouse and touch:** press the cabinet's buttons. Click the instruction

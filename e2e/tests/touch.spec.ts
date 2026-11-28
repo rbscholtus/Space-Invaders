@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { appLayout, appState, doubleTap, middle, touch, waitForApp } from "./app";
+import { appLayout, appState, cell, doubleTap, middle, touch, waitForApp } from "./app";
 
 // A phone held upright (the "phone" project): the cabinet's buttons are
 // the controls, and the screen view has touch buttons (DESIGN §11.1, §13).
@@ -65,4 +65,23 @@ test("on the ROM screen, a tap on the picture opens the file picker", async ({ p
   await expect
     .poll(async () => (await appState(page)).message, { intervals: [300] })
     .toBe("These aren't the invaders ROMs. Found: holiday.jpg");
+});
+
+test("a double tap on the marquee opens the settings, and a tap on > changes the lives", async ({ page }) => {
+  await page.goto("/");
+  await waitForApp(page);
+  await expect.poll(async () => (await appLayout(page))?.art, { intervals: [300] }).toBe(true);
+  await page.waitForTimeout(500); // frames are slow while the art loads
+
+  const lay = (await appLayout(page))!;
+  const marquee = middle(lay.targets.marquee);
+  await doubleTap(page, marquee.x, marquee.y);
+  await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("settings");
+
+  // LIVES is on row 9; its ">" is in column 26.
+  const more = cell(lay.tube, 26, 9);
+  await touch(page, [more]);
+  await page.waitForTimeout(150);
+  await touch(page, []);
+  await expect.poll(async () => (await appState(page)).lives, { intervals: [100] }).toBe(4);
 });

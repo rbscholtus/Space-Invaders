@@ -221,3 +221,20 @@ func TestOutputPorts(t *testing.T) {
 		t.Errorf("Watchdog() = %d, want 2", got)
 	}
 }
+
+// SetDIPs changes the switches on a running board: port 2 reads the new
+// ones at once (the game reads the lives at the next game's start).
+func TestSetDIPs(t *testing.T) {
+	t.Parallel()
+
+	b := newBoard(t, invaders.DIPs{}, nil)
+	if got := b.In(2) & 0x0B; got != 0 {
+		t.Fatalf("port 2 with 3 lives, bonus at 1500: %#02x", got)
+	}
+
+	b.SetDIPs(invaders.DIPs{Lives: 6, BonusAt1000: true})
+
+	if got := b.In(2) & 0x0B; got != 0x0B {
+		t.Errorf("port 2 after SetDIPs(6 lives, bonus at 1000): %#02x, want 0x0b", got)
+	}
+}

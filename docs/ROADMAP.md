@@ -87,7 +87,7 @@ Milestones for the Go version. The design is in [DESIGN.md](DESIGN.md).
   score can be faked by anyone, and one that replays the game to check it
   would need a copy of the ROM. Not planned.
 
-## M5: The cabinet
+## M5: The cabinet ✅
 
 In four PRs, each playable and deployed:
 
@@ -106,9 +106,10 @@ In four PRs, each playable and deployed:
   view; gamepads. Zooming (keys, Ctrl+scroll, pinch), double tap or click
   for a coin (the instruction plate) and back to the frame (§11.1). A tap
   on the picture opens the file picker on touch screens.
-- **M5d, settings:** a double tap or click on the marquee, the coin door's
-  lock, or `S`: lives, bonus,
-  view, volume, About. Also `?lives=` and `?bonus1000`, matching the flags.
+- **M5d, settings ✅:** a double tap or click on the marquee, the coin
+  door's lock, or `S`: lives, bonus, view, volume, About (DESIGN §13.1).
+  Also `?lives=` and `?bonus1000`, matching the flags. The DIP switches
+  apply from the next game, without a power-on (§7.5).
 
 ## Ideas
 

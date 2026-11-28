@@ -3,6 +3,7 @@ package app
 import (
 	"strconv"
 
+	"github.com/rbscholtus/Space-Invaders/internal/app/menu"
 	"github.com/rbscholtus/Space-Invaders/internal/app/sound"
 	"github.com/rbscholtus/Space-Invaders/internal/invaders"
 )
@@ -14,6 +15,8 @@ const (
 	prefHiScore = "hiscore" // the game's HI-SCORE, 0–9999
 	prefView    = "view"    // the view last chosen with V: "cabinet" or "screen"
 	prefZoom    = "zoom"    // the cabinet's zoom, -1 to 1 (view.go)
+	prefLives   = "lives"   // the lives DIP switch, 3–6
+	prefBonus   = "bonus"   // "1": the bonus life at 1000
 )
 
 // prefsStore is what the settings need from platform.Prefs.
@@ -50,6 +53,25 @@ func savedView(p prefsStore, given View, wasGiven bool) View {
 	}
 
 	return given
+}
+
+// savedDIPs returns the DIP switches to start with: those given at start
+// win, else those last chosen on the settings card, else given's defaults.
+func savedDIPs(p prefsStore, given invaders.DIPs, livesGiven, bonusGiven bool) invaders.DIPs {
+	d := given
+
+	if v, ok := p.Get(prefLives); ok && !livesGiven {
+		if n, err := strconv.Atoi(v); err == nil && n >= menu.MinLives && n <= menu.MaxLives {
+			d.Lives = n
+		}
+	}
+
+	if !bonusGiven {
+		v, _ := p.Get(prefBonus)
+		d.BonusAt1000 = v == "1"
+	}
+
+	return d
 }
 
 // savedZoom returns the remembered zoom, or 0: the frame.

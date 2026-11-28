@@ -9,11 +9,15 @@ export type AppState = {
   shader: "crt" | "clean";
   held: string; // the controls held, as "left fire"
   coins: number; // coins inserted so far
+  menu: "settings" | "about" | ""; // the settings card, when it shows
+  lives: number; // the DIP switches
+  bonus: 1000 | 1500;
+  volume: number;
 };
 
 export async function appState(page: Page): Promise<AppState> {
   const json = await page.evaluate(() => (window as any).invadersState);
-  return json ? JSON.parse(json) : { mode: "loading", message: "", hiscore: 0, shader: "crt", held: "", coins: 0 };
+  return json ? JSON.parse(json) : { mode: "loading", message: "", hiscore: 0, shader: "crt", held: "", coins: 0, menu: "", lives: 3, bonus: 1500, volume: 50 };
 }
 
 // Where things are, in CSS pixels (internal/app/game.go publishLayout).
@@ -108,4 +112,11 @@ export async function doubleTap(page: Page, x: number, y: number) {
     await touch(page, []);
     await page.waitForTimeout(60);
   }
+}
+
+// The middle of a character cell of the picture (28 × 32 cells of 8 × 8
+// pixels on the 224 × 256 monitor), in CSS pixels: where to tap the
+// settings card's rows.
+export function cell(tube: Box, col: number, row: number) {
+  return { x: tube.x + ((col * 8 + 4) / 224) * tube.w, y: tube.y + ((row * 8 + 4) / 256) * tube.h };
 }

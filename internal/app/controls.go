@@ -144,8 +144,11 @@ func (g *Game) pointer() input.Keys {
 
 	keys, gs := g.ptr.tracker.update(g.ptr.contacts, g.target)
 
-	if gs.click == areaPlate {
+	switch gs.click {
+	case areaPlate:
 		g.ptr.coinLeft = coinTapFrames
+	case areaLock:
+		g.openSettings()
 	}
 
 	switch gs.double {
@@ -153,7 +156,8 @@ func (g *Game) pointer() input.Keys {
 		g.ptr.coinLeft = coinTapFrames
 	case areaElsewhere:
 		g.resetView()
-	case areaMarquee: // the settings, in M5d
+	case areaMarquee:
+		g.openSettings()
 	}
 
 	g.zoomBy(gs.zoom)
@@ -181,7 +185,11 @@ func (g *Game) target(pt image.Point) target {
 	x := float64(pt.X-l.cabinet.Min.X) / l.k
 	y := float64(pt.Y-l.cabinet.Min.Y) / l.k
 
-	if c, ok := cab.HitTest(x, y, minTouchTarget*g.scale/l.k); ok && c.Kind != cabinet.Lock {
+	if c, ok := cab.HitTest(x, y, minTouchTarget*g.scale/l.k); ok {
+		if c.Kind == cabinet.Lock {
+			return target{area: areaLock}
+		}
+
 		return target{control: c.ID}
 	}
 

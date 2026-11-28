@@ -14,6 +14,7 @@ import (
 	"github.com/rbscholtus/Space-Invaders/internal/app/cabinet"
 	"github.com/rbscholtus/Space-Invaders/internal/app/crt"
 	"github.com/rbscholtus/Space-Invaders/internal/app/input"
+	"github.com/rbscholtus/Space-Invaders/internal/app/menu"
 	"github.com/rbscholtus/Space-Invaders/internal/app/overlay"
 	"github.com/rbscholtus/Space-Invaders/internal/app/romscreen"
 	"github.com/rbscholtus/Space-Invaders/internal/app/sound"
@@ -45,6 +46,10 @@ type Options struct {
 	// VolumeGiven says the player chose the volume at start (-volume,
 	// ?volume=); otherwise the remembered one is used.
 	VolumeGiven bool
+	// LivesGiven and BonusGiven say the player set those DIP switches at
+	// start (-lives, ?lives=, -bonus1000, ?bonus1000); otherwise the ones
+	// last chosen on the settings card are used.
+	LivesGiven, BonusGiven bool
 	// Shader is how the picture is drawn: the CRT monitor, or clean
 	// (-shader, ?shader=).
 	Shader crt.Mode
@@ -82,6 +87,7 @@ type Game struct {
 	lay      layout     // where things go, from Layout
 	keys     input.Keys // the controls held, from every source
 	ptr      pointerState
+	menu     menu.Menu // the settings card
 	pad      padView
 
 	cache    *platform.Cache
@@ -133,6 +139,7 @@ func New(opts Options) *Game {
 	g.cabinet = newCabinetView(loadCabinet(opts), opts.Art)
 
 	applySaved(g.stream, g.prefs, opts.VolumeGiven)
+	g.settings.DIPs = savedDIPs(g.prefs, opts.DIPs, opts.LivesGiven, opts.BonusGiven)
 	g.view = savedView(g.prefs, opts.View, opts.ViewGiven)
 	g.ptr.zoom = savedZoom(g.prefs)
 
@@ -172,12 +179,27 @@ func (g *Game) Update() error {
 	g.ticks++
 	g.monitor.Tick()
 	g.startAudio()
-	g.handleKeys()
-	g.readControls()
+
+	if g.menu.IsOpen() {
+		g.updateSettings()
+	} else {
+		g.handleKeys()
+		g.readControls()
+	}
+
 	g.handleROMs()
 	g.updateCabinet()
 	g.publishState()
 	g.publishLayout()
+
+	if g.menu.IsOpen() {
+		// The card shows on the monitor; the game waits, silent.
+		g.monitor.SetDim(1)
+		g.menu.Draw(g.screen, screenW)
+		g.monitor.Update(g.screen)
+
+		return nil
+	}
 
 	g.stopped = g.paused || !platform.InFront(ebiten.IsFocused())
 
@@ -272,8 +294,8 @@ func gesture() bool {
 
 // handleKeys handles the keys that aren't the cabinet's controls (DESIGN
 // §13): P pause, M mute, - and = volume, O open ROM files, F forget them,
-// V switch between the cabinet and the picture alone, F3 the outlines, and
-// zooming.
+// V switch between the cabinet and the picture alone, S the settings, F3
+// the outlines, and zooming.
 func (g *Game) handleKeys() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyV) && g.cabinet.cab != nil {
 		if g.lay.view == ViewCabinet {
@@ -281,6 +303,10 @@ func (g *Game) handleKeys() {
 		} else {
 			g.setView(ViewCabinet)
 		}
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyS) {
+		g.openSettings()
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyF3) {
@@ -344,14 +370,15 @@ func (g *Game) handleROMs() {
 }
 
 // placeTapToPick puts the file input over the picture while the ROM screen
-// asks for ROMs on a touch screen, and takes it away otherwise.
+// asks for ROMs on a touch screen, and takes it away otherwise (also while
+// the settings card shows, which takes taps there).
 func (g *Game) placeTapToPick() {
 	if !platform.CanTapToPick() {
 		return
 	}
 
 	r := cssRect{}
-	if g.flow.Mode() == romscreen.NoROMs {
+	if g.flow.Mode() == romscreen.NoROMs && !g.menu.IsOpen() {
 		r = g.css(g.lay.tube)
 	}
 

@@ -26,6 +26,7 @@ const (
 	areaPlate     = "plate"     // the instruction plate: a coin
 	areaMarquee   = "marquee"   // the settings (M5d)
 	areaElsewhere = "elsewhere" // back to the frame
+	areaLock      = "lock"      // the coin door's lock: the settings, with one tap
 )
 
 // target is what's under a point: a control's id, or else an area.
@@ -125,9 +126,10 @@ func (t *tracker) ended(contacts []contact, at func(image.Point) target, g *gest
 
 		area := at(p.start).area
 
-		// A mouse click on the plate is a coin each time: a mouse doesn't
-		// touch things by accident, as a finger may.
-		if id == mouseContact && area == areaPlate {
+		// One tap on the lock opens the settings; a mouse click on the plate
+		// is a coin each time, as a mouse doesn't touch things by accident,
+		// as a finger may.
+		if area == areaLock || (id == mouseContact && area == areaPlate) {
 			g.click = area
 
 			continue

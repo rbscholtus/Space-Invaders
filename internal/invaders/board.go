@@ -89,6 +89,11 @@ func (b *Board) Reset() {
 	b.events = b.events[:0]
 }
 
+// SetDIPs sets the DIP switches. The game reads the lives when a game
+// starts and the bonus and coin-info switches as it goes (DESIGN §7.5), so
+// a change applies from the next game, without a power-on.
+func (b *Board) SetDIPs(d DIPs) { b.dips = d }
+
 // SetInputs sets the controls, as held during the next frames.
 func (b *Board) SetInputs(in Inputs) { b.inputs = in }
 
