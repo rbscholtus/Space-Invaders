@@ -60,6 +60,9 @@ test("on the ROM screen, a tap on the picture opens the file picker", async ({ p
   // opens the picker, as phones require.
   const input = page.locator('input[type="file"]');
   await expect(input).toBeAttached();
+
+  // It accepts no pictures, so phones open the file browser, not the camera.
+  expect(await input.getAttribute("accept")).not.toMatch(/image|video|\*\/\*/);
   const box = (await input.boundingBox())!;
   const tube = (await appLayout(page))!.tube;
   expect(Math.abs(box.y - tube.y)).toBeLessThanOrEqual(1);
@@ -114,7 +117,13 @@ test("the settings card shows in the screen view, and the touch buttons work it"
   await press(middle(lay.targets.fire));
   await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("settings");
   await press(middle(lay.targets.fire));
-  await press(middle(lay.targets.right));
+
+  // The finger on > that closes it, held on, doesn't become a held >
+  // (Right) in the game: it started on the card.
+  await touch(page, [middle(lay.targets.right)]);
   await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("");
+  await page.waitForTimeout(300);
+  expect((await appState(page)).held).toBe("");
+  await touch(page, []);
   await expect.poll(async () => (await appLayout(page))?.view, { intervals: [100] }).toBe("cabinet");
 });

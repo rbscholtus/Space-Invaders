@@ -10,7 +10,6 @@ package main
 // read at Src0's positions.
 
 var Time float
-var Dim float     // 1 normally, less while paused
 var Scan float    // scanline strength, 0 when the lines would be too thin to show
 var Columns float // the monitor's lines across the picture: it's on its side
 var Bloom float   // the bloom's reach, in source pixels
@@ -70,5 +69,5 @@ func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
 	c *= 1 - dot(d, d)*1.1
 	c *= 0.99 + 0.01*sin(Time*60)
 
-	return vec4(c*Dim+back, 1)
+	return vec4(c+back, 1)
 }

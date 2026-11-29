@@ -4,6 +4,9 @@ import (
 	"math"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/rbscholtus/Space-Invaders/internal/app/menu"
 	"github.com/rbscholtus/Space-Invaders/internal/app/sound"
 	"github.com/rbscholtus/Space-Invaders/internal/invaders"
 )
@@ -141,5 +144,35 @@ func TestSavedDIPs(t *testing.T) {
 
 	if got := savedDIPs(memPrefs{prefLives: "9"}, def, false, false); got != def {
 		t.Errorf("a bad saved value: %+v", got)
+	}
+}
+
+// The card's keys, as the controls tables say (README, DESIGN §13.1): WASD
+// or the arrows, Space (FIRE) goes down, Tab closes; Enter, Esc and
+// Backspace do nothing there.
+func TestMenuKeys(t *testing.T) {
+	t.Parallel()
+
+	got := map[ebiten.Key]menu.Action{}
+	for _, k := range menuKeys {
+		got[k.key] = k.action
+	}
+
+	want := map[ebiten.Key]menu.Action{
+		ebiten.KeyArrowUp: menu.Up, ebiten.KeyW: menu.Up,
+		ebiten.KeyArrowDown: menu.Down, ebiten.KeyS: menu.Down, ebiten.KeySpace: menu.Down,
+		ebiten.KeyArrowLeft: menu.Left, ebiten.KeyA: menu.Left,
+		ebiten.KeyArrowRight: menu.Right, ebiten.KeyD: menu.Right,
+		ebiten.KeyTab: menu.Back,
+	}
+
+	if len(got) != len(want) {
+		t.Errorf("%d keys, want %d", len(got), len(want))
+	}
+
+	for k, a := range want {
+		if action, ok := got[k]; !ok || action != a {
+			t.Errorf("%v: action %v (set %v), want %v", k, action, ok, a)
+		}
 	}
 }

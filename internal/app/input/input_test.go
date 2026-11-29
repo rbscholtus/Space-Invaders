@@ -78,3 +78,34 @@ func TestOr(t *testing.T) {
 		t.Errorf("nothing Or nothing = %+v", got)
 	}
 }
+
+// A key held when the mode changes counts only once it's released and
+// pressed again; other keys are untouched.
+func TestLatch(t *testing.T) {
+	t.Parallel()
+
+	var l input.Latch
+
+	fire := input.Keys{Fire: true}
+	fireLeft := input.Keys{Fire: true, Left: true}
+
+	if got := l.Filter(fire); got != fire {
+		t.Fatalf("nothing latched: %+v, want fire", got)
+	}
+
+	l.Hold(fire)
+
+	if got := l.Filter(fireLeft); got != (input.Keys{Left: true}) {
+		t.Errorf("fire latched, left pressed: %+v, want left only", got)
+	}
+
+	if got := l.Filter(fire); got != (input.Keys{}) {
+		t.Errorf("fire still held: %+v, want nothing", got)
+	}
+
+	l.Filter(input.Keys{}) // released
+
+	if got := l.Filter(fire); got != fire {
+		t.Errorf("fire pressed again: %+v, want fire", got)
+	}
+}

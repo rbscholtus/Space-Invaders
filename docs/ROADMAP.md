@@ -107,12 +107,15 @@ In four PRs, each playable and deployed:
   for a coin (the instruction plate) and back to the frame (§11.1). A tap
   on the picture opens the file picker on touch screens.
 - **M5d, settings ✅:** a double tap or click on the marquee, the coin
-  door's lock, or `S`: lives, bonus, view, volume, About (DESIGN §13.1).
+  door's lock, or `Tab` (first `S`): lives, bonus, view, volume, About
+  (DESIGN §13.1).
   Also `?lives=` and `?bonus1000`, matching the flags. The DIP switches
   apply from the next game, without a power-on (§7.5).
 
 ## Ideas
 
+- A CPU and memory profile (desktop and browser), to find any obvious
+  performance issues.
 - Desktop release binaries (`release.yml`).
 - Cocktail cabinet view, using the flip bit.
 - A flag (and setting) to choose the Midway or the Taito sound board. MAME

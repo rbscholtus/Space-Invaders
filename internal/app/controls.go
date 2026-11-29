@@ -51,19 +51,62 @@ type pointerState struct {
 	coins    int  // coins inserted so far, for the browser tests
 	coinWas  bool // the coin was held last frame
 
+	latch   input.Latch // keys held at the last mode change (changeMode)
+	keysRaw input.Keys  // the keyboard and gamepads this frame, before the latch
+	padWas  input.Keys  // the touch or cabinet buttons held last frame, for the card
+	focused bool        // the window was in front last frame
+	focusAt uint64      // the tick it last came to the front
+
 	zoom      float64 // zoomMin to zoomMax (view.go)
 	over      float64 // zoom asked for past the closest, or out of the screen view
 	zoomDirty int     // frames until the zoom is saved; 0: saved
 }
 
-// readControls reads every control for this frame into g.keys.
+// focusFrames: presses starting this soon after the window comes to the
+// front are the click that brought it there, and do nothing.
+const focusFrames = 3
+
+// readControls reads every control for this frame, the keyboard, gamepads,
+// the mouse and fingers, and gives them to the settings card when it
+// shows, or else to the game (g.keys). A press belongs to the mode it
+// started in: see changeMode.
 func (g *Game) readControls() {
 	if g.ptr.tracker == nil {
 		g.ptr.tracker = newTracker(int(tapSlop * g.scale))
 		g.ptr.touched = platform.TouchScreen()
 	}
 
-	keys := keyboard().Or(g.gamepads()).Or(g.pointer())
+	g.ptr.keysRaw = keyboard().Or(g.gamepads())
+	pad, gs := g.pointer()
+
+	if focused := ebiten.IsFocused(); focused != g.ptr.focused {
+		g.ptr.focused = focused
+		g.ptr.focusAt = g.ticks
+	}
+
+	if g.ptr.focused && g.ticks-g.ptr.focusAt < focusFrames {
+		g.changeMode()
+
+		pad, gs = input.Keys{}, gestures{}
+	}
+
+	keys := g.ptr.latch.Filter(g.ptr.keysRaw).Or(pad)
+
+	if g.menu.IsOpen() {
+		g.updateSettings(pad, gs)
+		g.saveZoomLater()
+
+		return
+	}
+
+	g.handleKeys()
+	g.useGestures(gs)
+
+	if g.menu.IsOpen() { // just opened, by S, the lock or the marquee
+		g.keys = input.Keys{}
+
+		return
+	}
 
 	if g.ptr.coinLeft > 0 {
 		g.ptr.coinLeft--
@@ -124,9 +167,20 @@ func (g *Game) gamepads() input.Keys {
 	return k
 }
 
-// pointer reads the fingers, or the mouse when no finger is down, and acts
-// on their gestures. It returns the controls they hold.
-func (g *Game) pointer() input.Keys {
+// changeMode is called when the settings card opens or closes, and as the
+// window comes to the front: the presses down now, fingers, the mouse and
+// keys, do nothing more until they're released and pressed again. So the
+// click on CLOSE doesn't then pause the game, Space on CLOSE doesn't fire,
+// and the click that brings the window to the front does nothing.
+func (g *Game) changeMode() {
+	g.ptr.tracker.spend()
+	g.ptr.latch.Hold(g.ptr.keysRaw)
+	g.ptr.padWas = input.Keys{}
+}
+
+// pointer reads the fingers, or the mouse when no finger is down. It
+// returns the controls they hold and their gestures.
+func (g *Game) pointer() (input.Keys, gestures) {
 	g.ptr.touchIDs = ebiten.AppendTouchIDs(g.ptr.touchIDs[:0])
 	g.ptr.contacts = g.ptr.contacts[:0]
 
@@ -142,11 +196,25 @@ func (g *Game) pointer() input.Keys {
 		g.ptr.contacts = append(g.ptr.contacts, contact{id: mouseContact, at: image.Pt(x, y)})
 	}
 
-	keys, gs := g.ptr.tracker.update(g.ptr.contacts, g.target)
+	return g.ptr.tracker.update(g.ptr.contacts, g.target)
+}
 
+// useGestures acts on the game's gestures: a tap on the plate is a coin,
+// on the picture pauses or resumes, on the lock opens the settings, and
+// so on (DESIGN §11.1, §13), and zooming.
+func (g *Game) useGestures(gs gestures) {
 	switch gs.click {
 	case areaPlate:
 		g.ptr.coinLeft = coinTapFrames
+	case areaScreen:
+		// On the ROM screen it doesn't pause: it opens the picker (on touch
+		// screens the tap-to-pick input takes the tap instead).
+		switch {
+		case g.board != nil || g.paused:
+			g.paused = !g.paused
+		default:
+			g.openFiles()
+		}
 	case areaLock:
 		g.openSettings()
 	}
@@ -163,8 +231,6 @@ func (g *Game) pointer() input.Keys {
 	if _, dy := ebiten.Wheel(); dy != 0 {
 		g.zoomBy(min(max(dy, -maxWheelSteps), maxWheelSteps) * zoomWheelStep)
 	}
-
-	return keys
 }
 
 // target is what's under a window point: a control, or an area of the
@@ -174,6 +240,10 @@ func (g *Game) target(pt image.Point) target {
 	if l.view == ViewScreen || g.cabinet.cab == nil {
 		if id := l.pad.at(pt); id != "" {
 			return target{control: id}
+		}
+
+		if pt.In(l.tube) {
+			return target{area: areaScreen}
 		}
 
 		return target{area: areaElsewhere}
@@ -192,6 +262,8 @@ func (g *Game) target(pt image.Point) target {
 	}
 
 	switch {
+	case pt.In(l.tube):
+		return target{area: areaScreen}
 	case cab.Plate.Contains(x, y):
 		return target{area: areaPlate}
 	case cab.Marquee.Contains(x, y):

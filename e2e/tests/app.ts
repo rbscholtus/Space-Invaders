@@ -13,11 +13,13 @@ export type AppState = {
   lives: number; // the DIP switches
   bonus: 1000 | 1500;
   volume: number;
+  paused: boolean; // by the player: P, or a tap on the picture
+  picture: "game" | "roms" | "settings" | "about"; // what the picture shows
 };
 
 export async function appState(page: Page): Promise<AppState> {
   const json = await page.evaluate(() => (window as any).invadersState);
-  return json ? JSON.parse(json) : { mode: "loading", message: "", hiscore: 0, shader: "crt", held: "", coins: 0, menu: "", lives: 3, bonus: 1500, volume: 50 };
+  return json ? JSON.parse(json) : { mode: "loading", message: "", hiscore: 0, shader: "crt", held: "", coins: 0, menu: "", lives: 3, bonus: 1500, volume: 50, paused: false, picture: "roms" };
 }
 
 // Where things are, in CSS pixels (internal/app/game.go publishLayout).

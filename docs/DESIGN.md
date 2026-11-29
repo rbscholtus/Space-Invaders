@@ -637,6 +637,14 @@ directly than the demo did.
   a coin, every tap, with a finger as with the mouse (a double tap was
   needed at first, against stray touches, but it differed from the mouse
   and players expected one tap).
+- **Tap or click on the picture,** once a game runs: pause or resume,
+  like `P`. Every tap counts, so a double tap there pauses and resumes,
+  and doesn't go back to the frame. On the ROM screen it opens the file
+  picker instead, as `O` does (the browser's picker is already in the
+  app, so this costs nothing; the desktop program has none), or resumes
+  if paused. The player's pause says so: PAUSED, and how to resume, over
+  the dimmed picture but not dimmed itself (`pause.go`, `overlay.Bright`);
+  a pause because the window isn't in front only dims it.
 - **Double tap or double-click (M5c; the settings in M5d):** on the
   marquee, the settings; anywhere else, back to the frame and
   the auto view. Cmd/Ctrl+0 does the same. The
@@ -674,7 +682,14 @@ The strips are tints, not pure colours: they let a little of the other
 colours through. The Java version had the red strip at rows 32–63.
 `internal/app/overlay` holds the strips as data. Since M5 the CRT shader
 applies them, from a tint texture made from that data (`crt.Tint`). The
-CPU painter remains only for the clean mode (§11.4).
+CPU painter (`overlay.Painter`) still turns the picture into RGBA every
+frame: in the clean mode with the strips' colours, in the CRT mode white
+(§11.4). It also dims the picture while paused (`SetLevel`, from
+`crt.Renderer.SetDim`), from a second table made once per level, so it
+costs no more; pixels of value `overlay.Bright` aren't dimmed, so the
+PAUSED over a paused game stays bright. The dim was a shader uniform
+before, which dimmed the whole picture; the backdrop, added in the shader
+after it, was never dimmed, and still isn't.
 
 The overlay is a small texture (or a list of rectangles) sampled by the
 shader, so a different overlay (e.g. the Taito version's) is data, not code.
@@ -795,7 +810,7 @@ at 1680×1920. Phones are still to be measured.
 | `←` `→` (or `A` `D`) | Move |
 | `Space` (or `↑`, `W`) | Fire |
 | `T` | Tilt (not wired on the Midway board, §7.2; for testing) |
-| `P` | Pause |
+| `P` | Pause, or resume |
 | `M` | Mute |
 | `-` / `=` | Volume down / up (10% steps; `-volume 0–100` at start, default 50) |
 | `O` | Open the ROM files (browser file picker), on the ROM screen |
@@ -803,7 +818,7 @@ at 1680×1920. Phones are still to be measured.
 | `V` | Switch between the cabinet and the picture alone (§11.1) |
 | Cmd/Ctrl with `+` / `−` / `0`, scrolling | Zoom in / out / back to the frame (§11.1) |
 | `F3` | Outline where the controls answer to the mouse and touch |
-| `S` | The settings card (§13.1) |
+| `Tab` | The settings card (§13.1), as MAME's menu |
 | `F1` | Stats overlay |
 
 **Coins:**
@@ -830,6 +845,18 @@ buttons if it went down on one; one that starts elsewhere may be a pinch.
 The coin slots take a coin when tapped (when zoomed out enough to see
 them), and so does a tap on the instruction plate.
 
+**One path for every control** (`controls.go`): each frame the keyboard,
+the gamepads and the tap tracker are read together, and go to the
+settings card when it shows, or else to the game. Taps act when they
+lift, everywhere; held buttons act while held. **A press belongs to the
+mode it started in:** when the card opens or closes, the presses down
+then do nothing more until released and pressed again (`changeMode`:
+the tracker's `spend`, and `input.Latch` for the keys). So the click on
+CLOSE doesn't then pause the game as it lifts on the picture, Space or a
+gamepad's A on CLOSE doesn't fire, and a finger on `>` doesn't move the
+ship. The click that brings the window to the front does nothing either
+(presses in its first 3 frames there).
+
 In the screen view on a touch screen there are touch buttons, drawn in
 code: under the picture when the window is upright (1P and 2P above at
 the left, the coin at the right; left and right for the left thumb, a big fire for the right), and
@@ -850,6 +877,12 @@ The browser tests read the controls held and the coins inserted from
 inside the tap itself, and the app acts a frame later. So while the ROM
 screen asks for ROMs, a transparent file input lies over the picture
 (`platform.TapToPick`), and the screen says "Or tap here to open them".
+Its `accept` lists only types that aren't pictures (`.zip`, the zip MIME
+types, `application/octet-stream` for loose files of no known type, and
+`text/*` for `invaders.h`, a C header to Android and iOS): without it,
+Android's Chrome and Samsung Internet offer the camera first, and iOS the
+photo library. The desktop picker has none, as desktop browsers grey out
+what doesn't match.
 
 **Gamepads:** Ebitengine's standard gamepad layout: the d-pad or the left
 stick move, A fires, Select is the coin, Start starts one player and Y
@@ -861,7 +894,7 @@ debugging aid; the real cabinet had no tilt.
 
 ### 13.1 The settings card (M5d)
 
-"Behind the coin door": `S`, a click or tap on the coin door's lock, or a
+"Behind the coin door": `Tab`, a click or tap on the coin door's lock, or a
 double tap or double-click on the marquee opens it. `internal/app/menu` is
 plain Go with tests: the items, their values, and drawing in the app's
 font into the picture, like the ROM screen, so the overlay colours it
@@ -878,9 +911,16 @@ the game waits, silent, and the card has the controls:
 | About | the credits and licences (§19) | |
 | Close | | |
 
-The arrows (or W, A, D), Enter or Space, and Esc, S or Backspace work it;
-so does a gamepad's d-pad, A and B. A tap or click on an item's `<` or `>`
-changes it, and on About or Close acts.
+The keys are the game's, as on the touch pad: the arrows or WASD move
+and change, `Space` (FIRE) goes down, and `Tab` closes, as it opens
+(`Enter`, `Esc` and `Backspace` do nothing; `S` is Down, so `Tab`, as in
+MAME, opens the card). A gamepad's d-pad moves and changes, A (FIRE) goes
+down, B and Select close. `<` or `>` on About or Close chooses it. The
+README has the full tables. A tap or click on an item's `<` or `>`
+changes it, and on About or Close acts; it acts when it lifts, like every
+tap. The touch buttons, or the cabinet's own `<`, `>` and FIRE, act when
+pressed. A tap on the coin door's lock closes the card, as it opens it.
+Paused, the card opens over the pause, and closing it goes back to it.
 
 On a touch screen the card shows in the screen view, whatever view is
 chosen, as the cabinet's picture is too small to tap; closing it goes back

@@ -31,17 +31,25 @@ func Midway() []Rect {
 }
 
 // Painter turns the 1-byte-per-pixel picture from invaders.Screen into
-// RGBA pixels, with the overlay's colours. Its tables are built once.
+// RGBA pixels, with the overlay's colours. Its tables are built once, and
+// again when the brightness changes (SetLevel).
 type Painter struct {
-	tint []byte // RGBA per pixel: the colour of a lit pixel
+	tint  []byte  // RGBA per pixel: the colour of a lit pixel
+	dim   []byte  // the tint at level, for pixels of value 1; nil at level 1
+	level float32 // the brightness of lit pixels, 0–1
 }
+
+// Bright is a picture pixel that's lit at full brightness however dim the
+// picture (SetLevel): the PAUSED over a paused game. A pixel of value 1 is
+// lit at the painter's level.
+const Bright = 2
 
 // NewPainter returns a Painter for the overlay rects; where they overlap,
 // the last one wins, and pixels outside them are white.
 func NewPainter(rects []Rect) *Painter {
 	const w, h = invaders.ScreenWidth, invaders.ScreenHeight
 
-	p := &Painter{tint: make([]byte, w*h*4)}
+	p := &Painter{tint: make([]byte, w*h*4), level: 1}
 	for i := range w * h {
 		p.tint[i*4], p.tint[i*4+1], p.tint[i*4+2], p.tint[i*4+3] = 255, 255, 255, 255
 	}
@@ -58,15 +66,52 @@ func NewPainter(rects []Rect) *Painter {
 	return p
 }
 
-// Paint writes screen (one byte per pixel, 1 = lit) into dst as RGBA, 4
-// bytes per pixel: lit pixels take the overlay's colour, dark ones are
-// black.
+// SetLevel sets the brightness of lit pixels, 0–1: 1 normally, less while
+// paused. Bright pixels stay at 1. The dimmed colours are worked out here,
+// once, so Paint costs the same at any level.
+func (p *Painter) SetLevel(level float32) {
+	level = min(max(level, 0), 1)
+	if level == p.level {
+		return
+	}
+
+	p.level = level
+
+	if level == 1 {
+		p.dim = nil
+
+		return
+	}
+
+	if p.dim == nil {
+		p.dim = make([]byte, len(p.tint))
+	}
+
+	for i := 0; i < len(p.tint); i += 4 {
+		p.dim[i] = byte(float32(p.tint[i]) * level)
+		p.dim[i+1] = byte(float32(p.tint[i+1]) * level)
+		p.dim[i+2] = byte(float32(p.tint[i+2]) * level)
+		p.dim[i+3] = 255
+	}
+}
+
+// Paint writes screen (one byte per pixel: 0 dark, 1 lit, Bright) into
+// dst as RGBA, 4 bytes per pixel: lit pixels take the overlay's colour, at
+// the painter's level unless Bright, and dark ones are black.
 func (p *Painter) Paint(screen, dst []byte) {
-	for i, lit := range screen {
-		if lit != 0 {
-			copy(dst[i*4:i*4+4], p.tint[i*4:i*4+4])
-		} else {
+	lit := p.tint
+	if p.dim != nil {
+		lit = p.dim
+	}
+
+	for i, v := range screen {
+		switch v {
+		case 0:
 			dst[i*4], dst[i*4+1], dst[i*4+2], dst[i*4+3] = 0, 0, 0, 255
+		case Bright:
+			copy(dst[i*4:i*4+4], p.tint[i*4:i*4+4])
+		default:
+			copy(dst[i*4:i*4+4], lit[i*4:i*4+4])
 		}
 	}
 }
