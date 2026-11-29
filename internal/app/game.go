@@ -94,6 +94,7 @@ type Game struct {
 	prefs    *platform.Prefs
 	restored chan restored
 	incoming chan platform.Picked // dropped or picked files, read in goroutines
+	picture  string               // what the picture shows: game, roms, settings or about
 	state    string               // the last state published for the browser tests
 	layout   string               // the last layout published
 	tapPick  cssRect              // where the tap-to-pick input is, CSS pixels
@@ -174,18 +175,14 @@ func loadCabinet(opts Options) *cabinet.Cabinet {
 
 // Update runs one emulated frame (DESIGN §8) and its sound (§14.4), or the
 // ROM screen, unless paused: by the player, or because the app isn't in
-// front. While paused nothing is rendered, so the sound falls silent.
+// front. While paused the board stands still and no sound is rendered, so
+// it falls silent; the player's pause says PAUSED.
 func (g *Game) Update() error {
 	g.ticks++
 	g.monitor.Tick()
 	g.startAudio()
 
-	if g.menu.IsOpen() {
-		g.updateSettings()
-	} else {
-		g.handleKeys()
-		g.readControls()
-	}
+	g.readControls()
 
 	g.handleROMs()
 	g.updateCabinet()
@@ -197,6 +194,7 @@ func (g *Game) Update() error {
 		g.monitor.SetDim(1)
 		g.menu.Draw(g.screen, screenW)
 		g.monitor.Update(g.screen)
+		g.picture = g.menu.Page()
 
 		return nil
 	}
@@ -207,19 +205,28 @@ func (g *Game) Update() error {
 
 	if g.stopped {
 		g.monitor.SetDim(pausedDim)
-
-		return nil
 	}
 
+	// While stopped the picture is still drawn, the board standing still,
+	// so the game shows again when the card closes over a pause.
 	if g.board == nil {
 		clear(g.screen)
 		g.flow.Draw(g.screen, screenW)
+		g.picture = "roms"
 	} else {
-		g.board.SetInputs(g.controls.Update(g.keys))
-		g.board.RunFrame()
-		g.hiScore = saveHiScore(g.board, g.prefs, g.hiScore)
-		g.stream.Push(g.frames.Render(g.board.SoundEvents()))
+		if !g.stopped {
+			g.board.SetInputs(g.controls.Update(g.keys))
+			g.board.RunFrame()
+			g.hiScore = saveHiScore(g.board, g.prefs, g.hiScore)
+			g.stream.Push(g.frames.Render(g.board.SoundEvents()))
+		}
+
 		invaders.Screen(g.board.Video(), g.screen)
+		g.picture = "game"
+	}
+
+	if g.paused {
+		drawPaused(g.screen, screenW, g.ptr.touched)
 	}
 
 	g.monitor.Update(g.screen)
@@ -306,8 +313,8 @@ func gesture() bool {
 
 // handleKeys handles the keys that aren't the cabinet's controls (DESIGN
 // §13): P pause, M mute, - and = volume, O open ROM files, F forget them,
-// V switch between the cabinet and the picture alone, S the settings, F3
-// the outlines, and zooming.
+// V switch between the cabinet and the picture alone, Tab the settings
+// (as MAME's menu), F3 the outlines, and zooming.
 func (g *Game) handleKeys() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyV) && g.cabinet.cab != nil {
 		if g.lay.view == ViewCabinet {
@@ -317,7 +324,7 @@ func (g *Game) handleKeys() {
 		}
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyS) {
+	if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
 		g.openSettings()
 	}
 
@@ -348,15 +355,27 @@ func (g *Game) handleKeys() {
 		saveSound(g.stream, g.prefs)
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyO) && g.canOpenFiles() {
-		picked := platform.PickFiles()
-
-		go func() { g.incoming <- <-picked }()
+	if inpututil.IsKeyJustPressed(ebiten.KeyO) {
+		g.openFiles()
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyF) && g.flow.Mode() != romscreen.Loading {
 		g.forget()
 	}
+}
+
+// openFiles opens the file picker, when the ROM screen asks for ROMs and
+// the browser has one: on O, or a click on the picture. It's called in
+// Update, a frame after the key or click, which browsers still count as
+// part of it.
+func (g *Game) openFiles() {
+	if !g.canOpenFiles() {
+		return
+	}
+
+	picked := platform.PickFiles()
+
+	go func() { g.incoming <- <-picked }()
 }
 
 // handleROMs takes the remembered image, and dropped or picked files, as

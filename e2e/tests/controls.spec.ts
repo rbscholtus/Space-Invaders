@@ -60,3 +60,20 @@ test("Ctrl with + and − zooms, and a double-click goes back to the frame", asy
   await doubleClick(page, 10, 10);
   await expect.poll(async () => (await appLayout(page))?.zoom, { intervals: [100] }).toBe(0);
 });
+
+test("on the ROM screen a click on the picture opens the file picker, and doesn't pause; P does", async ({ page }) => {
+  const lay = await cabinet(page);
+  const tube = middle(lay.tube);
+
+  const chooser = page.waitForEvent("filechooser", { timeout: 5_000 });
+  await mouseDown(page, tube.x, tube.y);
+  await page.waitForTimeout(60);
+  await page.mouse.up();
+  await chooser;
+  expect((await appState(page)).paused).toBe(false);
+
+  await pressKey(page, "p");
+  await expect.poll(async () => (await appState(page)).paused, { intervals: [100] }).toBe(true);
+  await pressKey(page, "p");
+  await expect.poll(async () => (await appState(page)).paused, { intervals: [100] }).toBe(false);
+});

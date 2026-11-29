@@ -42,7 +42,7 @@ const (
 	Down          // the next item
 	Left          // a smaller value
 	Right         // a larger value
-	Select        // open About, or close
+	Select        // a tap on a label: open About, close, or step the value
 	Back          // the card → closed (on About, any action goes back)
 )
 
@@ -228,7 +228,7 @@ func (m *Menu) Lines() []string {
 		out[firstItem+int(it)*itemStep] = mark + " " + m.row(it)
 	}
 
-	how := []string{"Arrows and Enter, or tap", "< and >. Esc or S closes."}
+	how := []string{"< or > changes or chooses,", "Space goes down, Tab closes."}
 	if m.touch {
 		how = []string{"< or > changes or chooses,", "NEXT moves down."}
 	}

@@ -101,6 +101,38 @@ func TestRectsAreClipped(t *testing.T) {
 	}
 }
 
+// At a lower level lit pixels are dimmed, Bright ones aren't; back at 1,
+// both are full again.
+func TestLevel(t *testing.T) {
+	t.Parallel()
+
+	p := overlay.NewPainter(nil) // white
+	screen := []byte{1, overlay.Bright, 0}
+	dst := make([]byte, len(screen)*4)
+
+	p.SetLevel(0.4)
+	p.Paint(screen, dst)
+
+	if got := [4]byte(dst[0:4]); got != [4]byte{102, 102, 102, 255} {
+		t.Errorf("lit at 0.4: %v, want 40%% grey (102)", got)
+	}
+
+	if got := [4]byte(dst[4:8]); got != [4]byte{255, 255, 255, 255} {
+		t.Errorf("bright at 0.4: %v, want full white", got)
+	}
+
+	if got := [4]byte(dst[8:12]); got != [4]byte{0, 0, 0, 255} {
+		t.Errorf("dark at 0.4: % X, want opaque black", got)
+	}
+
+	p.SetLevel(1)
+	p.Paint(screen, dst)
+
+	if got := [4]byte(dst[0:4]); got != [4]byte{255, 255, 255, 255} {
+		t.Errorf("lit at 1: %v, want full white", got)
+	}
+}
+
 func BenchmarkPaint(b *testing.B) {
 	screen := make([]byte, w*h)
 	for i := range screen {

@@ -34,7 +34,7 @@ asks for one: drop it on the window.
 
 ## Options
 
-Press `S` (or click the coin door's lock, or double-click the marquee) for
+Press `Tab` (or click the coin door's lock, or double-click the marquee) for
 the settings: lives, the bonus life, the view, the volume and the sound,
 and About. They're remembered. You can also give them at start, on the
 desktop as flags and in the browser in the address (for example
@@ -63,28 +63,48 @@ you press `F`.
 
 ## Controls
 
-| Key | |
-|---|---|
-| `5` or `C` | Insert coin |
-| `1` / `2` | 1 or 2 player start |
-| `←` `→` (or `A` `D`) | Move |
-| `Space` (or `↑`, `W`) | Fire |
-| `P` | Pause (also when the window isn't in front) |
-| `M` | Mute |
-| `-` / `=` | Volume down / up |
-| `O` | Open your ROM files (browser, on the ROM screen) |
-| `F` | Forget the remembered ROMs and HI-SCORE |
-| `V` | The cabinet, or the picture alone (remembered) |
-| `S` | Settings, and About |
-| Cmd/Ctrl `+` `−`, scrolling | Zoom in and out; Cmd/Ctrl `0` goes back |
+With the mouse or a finger, press the cabinet's own buttons. Zoomed in
+past them on a phone or tablet (pinch), the picture shows alone, with big
+touch buttons: COIN, 1P, 2P, `<`, `>` and FIRE.
 
-**Mouse and touch:** press the cabinet's buttons. Click or tap the
-instruction plate on the control panel to insert a coin, and double-click
-or double-tap anywhere else to get back to the usual view. Pinch to zoom: zoomed in past the
-cabinet's buttons, a phone shows the picture with big touch buttons.
+**In the game:**
 
-**Gamepads:** the d-pad or stick to move, A to fire, Select for a coin,
-Start for one player and Y for two.
+| | Keyboard | Gamepad | Mouse | Touch |
+|---|---|---|---|---|
+| Move | `←` `→`, `A` `D` | d-pad, left stick | hold the cabinet's `<` `>` | hold `<` `>` |
+| Fire | `Space`, `↑`, `W` | A | hold FIRE | hold FIRE |
+| Insert a coin | `5`, `C` | Select | click the instruction plate or a coin slot | tap the plate or a coin slot; COIN |
+| 1 or 2 players | `1`, `2` | Start, Y | 1P, 2P | 1P, 2P |
+| Pause or resume | `P` | | click the screen | tap the screen |
+| Settings | `Tab` | | click the coin door's lock, double-click the marquee | tap the lock, double-tap the marquee |
+| Mute, volume | `M`, `-` `=` | | on the settings card | on the settings card |
+| The cabinet, or the picture alone | `V` | | | zoom in past the buttons |
+| Zoom | Cmd/Ctrl `+` `−`, scrolling | | scrolling | pinch |
+| Back to the usual view | Cmd/Ctrl `0` | | double-click beside the screen | double-tap beside the screen |
+| Tilt | `T` | | | |
+
+The game also pauses while its window or tab isn't in front.
+
+**On the ROM screen** (no ROMs loaded):
+
+| | Keyboard | Mouse | Touch |
+|---|---|---|---|
+| Open your ROM files (browser) | `O` | click the screen, or drop the files on the page | tap the screen |
+| Forget the remembered ROMs and HI-SCORE | `F` | | |
+
+**On the settings card:**
+
+| | Keyboard | Gamepad | Mouse | Touch |
+|---|---|---|---|---|
+| Up | `↑`, `W` | d-pad up | | |
+| Down (the next item) | `↓`, `S`, `Space` | d-pad down, A | FIRE | NEXT |
+| Change the value; on ABOUT or CLOSE, choose it | `←` `→`, `A` `D` | d-pad `←` `→` | click the item's `<` or `>`, or the cabinet's `<` `>` | tap the item's `<` or `>`, or the `<` `>` buttons |
+| Choose an item | | | click it | tap it |
+| Close | `Tab` | B, Select | click CLOSE or the lock | tap CLOSE |
+| Leave the About page | any of the card's keys | any of its buttons | click | tap, or any button |
+
+Clicks and taps act when they lift; a press that opens or closes the card
+does nothing more in the game.
 
 ## The Java version
 

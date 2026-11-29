@@ -7,23 +7,15 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
-	"github.com/rbscholtus/Space-Invaders/internal/app/cabinet"
 	"github.com/rbscholtus/Space-Invaders/internal/app/font"
 	"github.com/rbscholtus/Space-Invaders/internal/app/input"
 	"github.com/rbscholtus/Space-Invaders/internal/app/menu"
 )
 
-// The settings card behind the coin door (DESIGN §13.1): S, a click or tap
-// on the coin door's lock, or a double tap or click on the marquee opens
-// it. While it shows, the game waits and the card has the controls. On a
+// The settings card behind the coin door (DESIGN §13.1): Tab, as MAME's
+// menu, a click or tap on the coin door's lock, or a double tap or click on
+// the marquee opens it. While it shows, the game waits and the card has the controls. On a
 // touch screen it shows in the screen view, and the touch buttons work it.
-
-// The touch buttons' actions on the card (touchPad.forMenu).
-var menuPad = map[string]menu.Action{ //nolint:gochecknoglobals // read-only table
-	cabinet.Left:  menu.Left,
-	cabinet.Right: menu.Right,
-	cabinet.Fire:  menu.Down, // NEXT
-}
 
 // The card's keys.
 var menuKeys = []struct { //nolint:gochecknoglobals // read-only table
@@ -33,15 +25,13 @@ var menuKeys = []struct { //nolint:gochecknoglobals // read-only table
 	{ebiten.KeyArrowUp, menu.Up},
 	{ebiten.KeyW, menu.Up},
 	{ebiten.KeyArrowDown, menu.Down},
+	{ebiten.KeyS, menu.Down},
+	{ebiten.KeySpace, menu.Down}, // FIRE: the next item, as the touch pad's NEXT
 	{ebiten.KeyArrowLeft, menu.Left},
 	{ebiten.KeyA, menu.Left},
 	{ebiten.KeyArrowRight, menu.Right},
 	{ebiten.KeyD, menu.Right},
-	{ebiten.KeyEnter, menu.Select},
-	{ebiten.KeySpace, menu.Select},
-	{ebiten.KeyEscape, menu.Back},
-	{ebiten.KeyS, menu.Back},
-	{ebiten.KeyBackspace, menu.Back},
+	{ebiten.KeyTab, menu.Back},
 }
 
 // The card's gamepad buttons.
@@ -53,7 +43,7 @@ var menuButtons = []struct { //nolint:gochecknoglobals // read-only table
 	{ebiten.StandardGamepadButtonLeftBottom, menu.Down},
 	{ebiten.StandardGamepadButtonLeftLeft, menu.Left},
 	{ebiten.StandardGamepadButtonLeftRight, menu.Right},
-	{ebiten.StandardGamepadButtonRightBottom, menu.Select},
+	{ebiten.StandardGamepadButtonRightBottom, menu.Down}, // A, FIRE: the next item
 	{ebiten.StandardGamepadButtonRightRight, menu.Back},
 	{ebiten.StandardGamepadButtonCenterLeft, menu.Back},
 }
@@ -75,11 +65,14 @@ func (g *Game) openSettings() {
 		Muted:       g.stream.Muted(),
 	})
 	g.keys = input.Keys{} // the board waits while the card shows
+	g.changeMode()
 }
 
-// updateSettings reads the keys, gamepads, clicks, taps and touch buttons
-// for the card, and applies what changed.
-func (g *Game) updateSettings() {
+// updateSettings works the card with this frame's controls: the keys and
+// gamepad buttons, taps and clicks (when they lift, like every tap), and
+// the touch buttons or the cabinet's < > and FIRE (when pressed; pad is
+// what they hold). It applies what changed.
+func (g *Game) updateSettings(pad input.Keys, gs gestures) {
 	changed := false
 
 	for _, k := range menuKeys {
@@ -88,7 +81,6 @@ func (g *Game) updateSettings() {
 		}
 	}
 
-	g.ptr.pads = ebiten.AppendGamepadIDs(g.ptr.pads[:0])
 	for _, id := range g.ptr.pads {
 		for _, b := range menuButtons {
 			if inpututil.IsStandardGamepadButtonJustPressed(id, b.button) {
@@ -97,29 +89,41 @@ func (g *Game) updateSettings() {
 		}
 	}
 
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		changed = g.tapSettings(image.Pt(ebiten.CursorPosition())) || changed
+	for _, b := range []struct {
+		now, was bool
+		action   menu.Action
+	}{
+		{pad.Left, g.ptr.padWas.Left, menu.Left},
+		{pad.Right, g.ptr.padWas.Right, menu.Right},
+		{pad.Fire, g.ptr.padWas.Fire, menu.Down}, // NEXT
+	} {
+		if b.now && !b.was {
+			changed = g.menu.Do(b.action) || changed
+		}
 	}
 
-	g.ptr.touchIDs = inpututil.AppendJustPressedTouchIDs(g.ptr.touchIDs[:0])
-	for _, id := range g.ptr.touchIDs {
-		changed = g.tapSettings(image.Pt(ebiten.TouchPosition(id))) || changed
-	}
+	g.ptr.padWas = pad
+	g.keys = pad // the buttons held show pressed in
 
-	g.holdPad()
+	switch {
+	case gs.click == areaLock: // the lock opens the card, and closes it
+		g.menu.Do(menu.Back)
+	case gs.tapped:
+		changed = g.tapSettings(gs.tap) || changed
+	}
 
 	if changed {
 		g.applySettings(g.menu.Values())
 	}
+
+	if !g.menu.IsOpen() {
+		g.changeMode()
+	}
 }
 
-// tapSettings passes a click or tap to the card: on a touch button, its
-// action; on the picture, the character cell under it.
+// tapSettings passes a tap or click on the picture to the card, as the
+// character cell under it.
 func (g *Game) tapSettings(pt image.Point) bool {
-	if a, ok := menuPad[g.lay.pad.at(pt)]; ok {
-		return g.menu.Do(a)
-	}
-
 	t := g.lay.tube
 	if !pt.In(t) {
 		return false
@@ -129,19 +133,6 @@ func (g *Game) tapSettings(pt image.Point) bool {
 	row := (pt.Y - t.Min.Y) * screenH / t.Dy() / font.CellHeight
 
 	return g.menu.Tap(col, row)
-}
-
-// holdPad shows the touch buttons under a finger pressed in. Only the
-// pad's buttons count: the board isn't running.
-func (g *Game) holdPad() {
-	var keys input.Keys
-
-	g.ptr.touchIDs = ebiten.AppendTouchIDs(g.ptr.touchIDs[:0])
-	for _, id := range g.ptr.touchIDs {
-		hold(&keys, g.lay.pad.at(image.Pt(ebiten.TouchPosition(id))))
-	}
-
-	g.keys = keys
 }
 
 // applySettings makes the card's values the app's, and remembers them.

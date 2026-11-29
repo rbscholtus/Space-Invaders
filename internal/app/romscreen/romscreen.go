@@ -166,7 +166,7 @@ func (f *Flow) Lines() []string {
 
 	switch {
 	case f.canPick:
-		lines = append(lines, "", "Or press O to open them.")
+		lines = append(lines, "", "Or click here or press O.")
 	case f.canTap:
 		lines = append(lines, "", "Or tap here to open them.")
 	}

@@ -114,7 +114,6 @@ type Renderer struct {
 	fresh  bool // a new picture hasn't reached the afterglow yet
 	due    bool // an afterglow step is due: once per tick
 	settle int  // afterglow steps left after the last new picture
-	dim    float32
 
 	upOpts   ebiten.DrawImageOptions
 	outOpts  ebiten.DrawImageOptions
@@ -129,7 +128,6 @@ func NewClean(strips []overlay.Rect) *Renderer {
 		painter: overlay.NewPainter(strips),
 		pix:     make([]byte, pictureW*pictureH*bytesPerPixel),
 		fb:      ebiten.NewImage(pictureW, pictureH),
-		dim:     1,
 	}
 }
 
@@ -160,7 +158,7 @@ func New(mode Mode, strips []overlay.Rect) (*Renderer, error) {
 
 	r.phosOpts.Uniforms = map[string]any{"Decay": float32(PhosphorDecay)}
 	r.crtOpts.Uniforms = map[string]any{
-		"Time": float32(0), "Dim": float32(1), "Scan": float32(0),
+		"Time": float32(0), "Scan": float32(0),
 		"Columns": float32(pictureW), "Bloom": float32(0),
 		"Back": float32(0), "BackEdge": float32(0),
 	}
@@ -186,8 +184,10 @@ func Tint(strips []overlay.Rect) []byte {
 // Mode returns how the picture is drawn.
 func (r *Renderer) Mode() Mode { return r.mode }
 
-// SetDim sets the brightness: 1 normally, less while paused.
-func (r *Renderer) SetDim(dim float32) { r.dim = dim }
+// SetDim sets the picture's brightness: 1 normally, less while paused. It
+// applies from the next Update, as the painter dims the pixels (pixels of
+// value overlay.Bright stay bright); the backdrop isn't dimmed.
+func (r *Renderer) SetDim(dim float32) { r.painter.SetLevel(dim) }
 
 // SetScreen sets where the tube is drawn, in destination pixels. The
 // render-sized images are made again only when the size changes.
@@ -308,7 +308,6 @@ func (r *Renderer) Draw(dst *ebiten.Image, tick uint64) {
 	}
 
 	r.crtOpts.Uniforms["Time"] = float32(tick) / frameRate
-	r.crtOpts.Uniforms["Dim"] = r.dim
 	r.crtOpts.Images[0], r.crtOpts.Images[1], r.crtOpts.Images[2] = r.phos[r.cur], r.tint, r.back
 
 	if r.out == nil {
@@ -355,8 +354,6 @@ func (r *Renderer) drawClean(dst *ebiten.Image) {
 	r.upOpts.GeoM.Scale(float64(r.screen.Dx())/pictureW, float64(r.screen.Dy())/pictureH)
 	r.upOpts.GeoM.Translate(float64(r.screen.Min.X), float64(r.screen.Min.Y))
 	r.upOpts.Filter = ebiten.FilterNearest
-	r.upOpts.ColorScale.Reset()
-	r.upOpts.ColorScale.Scale(r.dim, r.dim, r.dim, 1)
 	dst.DrawImage(r.fb, &r.upOpts)
 }
 

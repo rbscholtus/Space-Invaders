@@ -27,12 +27,13 @@ const (
 	areaMarquee   = "marquee"   // the settings (M5d)
 	areaElsewhere = "elsewhere" // back to the frame
 	areaLock      = "lock"      // the coin door's lock: the settings, with one tap
+	areaScreen    = "screen"    // the picture: pause or resume, with one tap
 )
 
 // target is what's under a point: a control's id, or else an area.
 type target struct {
 	control string // a cabinet control's id (or a touch button's), "" if none
-	area    string // areaPlate, areaMarquee or areaElsewhere
+	area    string // areaPlate, areaScreen, areaMarquee, areaLock or areaElsewhere
 }
 
 // Gesture timing, in frames (60 a second), and the pinch's strength.
@@ -44,9 +45,11 @@ const (
 
 // gestures is what happened this frame, besides the controls held.
 type gestures struct {
-	click  string  // the area tapped or clicked once (the lock or the plate), or ""
-	double string  // the area double-tapped or double-clicked, or ""
-	zoom   float64 // how much the fingers zoomed in (out when negative)
+	tapped bool        // a tap or click ended (not on a control): every one, double taps' too
+	tap    image.Point // where it went down
+	click  string      // the area tapped or clicked once (the lock, the plate or the picture), or ""
+	double string      // the area double-tapped or double-clicked, or ""
+	zoom   float64     // how much the fingers zoomed in (out when negative)
 }
 
 // press is a contact being followed since it went down.
@@ -55,6 +58,7 @@ type press struct {
 	frame   int
 	control bool // it started on a control: it presses controls, never taps
 	moved   bool // it moved too far to be a tap
+	spent   bool // it was down when the mode changed: it does nothing (spend)
 }
 
 // tracker follows the contacts from frame to frame.
@@ -98,9 +102,11 @@ func (t *tracker) update(contacts []contact, at func(image.Point) target) (input
 			p.moved = true
 		}
 
-		if p.control {
+		switch {
+		case p.spent:
+		case p.control:
 			hold(&keys, at(c.at).control)
-		} else {
+		default:
 			free++
 		}
 	}
@@ -120,15 +126,16 @@ func (t *tracker) ended(contacts []contact, at func(image.Point) target, g *gest
 
 		delete(t.presses, id)
 
-		if p.control || p.moved || t.frame-p.frame > tapFrames {
+		if p.spent || p.control || p.moved || t.frame-p.frame > tapFrames {
 			continue
 		}
 
+		g.tapped, g.tap = true, p.start
 		area := at(p.start).area
 
-		// One tap or click on the lock opens the settings, and on the plate
-		// is a coin, each time.
-		if area == areaLock || area == areaPlate {
+		// One tap or click on the lock opens the settings, on the plate is
+		// a coin, and on the picture pauses or resumes, each time.
+		if area == areaLock || area == areaPlate || area == areaScreen {
 			g.click = area
 
 			continue
@@ -145,6 +152,17 @@ func (t *tracker) ended(contacts []contact, at func(image.Point) target, g *gest
 
 		t.lastTap, t.lastArea, t.lastFrame = p.start, area, t.frame
 	}
+}
+
+// spend makes every contact down now do nothing more, held or lifted: a
+// press belongs to the mode it started in (DESIGN §13). It also forgets a
+// tap waiting to become a double tap.
+func (t *tracker) spend() {
+	for _, p := range t.presses {
+		p.spent = true
+	}
+
+	t.lastFrame = 0
 }
 
 // pinchZoom follows two fingers held away from the controls: how much

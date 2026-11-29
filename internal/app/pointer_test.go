@@ -8,14 +8,17 @@ import (
 	"github.com/rbscholtus/Space-Invaders/internal/app/input"
 )
 
-// A test board: the left half of the window is the fire button, a strip at
-// the bottom is the instruction plate, and the rest is elsewhere.
+// A test board: a strip at the left is the fire button, one at the bottom
+// the instruction plate, a band across the picture, and the rest is
+// elsewhere.
 func testTarget(p image.Point) target {
 	switch {
 	case p.X < 100:
 		return target{control: cabinet.Fire}
 	case p.Y > 900:
 		return target{area: areaPlate}
+	case p.Y >= 600 && p.Y < 800:
+		return target{area: areaScreen}
 	}
 
 	return target{area: areaElsewhere}
@@ -108,37 +111,22 @@ func TestTrackerDoubleTap(t *testing.T) {
 	}
 }
 
-// A click or a tap on the plate inserts a coin, every one: a double tap
-// is two coins, not a double tap.
-func TestTapOnPlate(t *testing.T) {
+// A click or a tap on the plate inserts a coin, and on the picture pauses
+// or resumes, every one: a double tap there is two taps, not a double tap.
+func TestTapOnPlateAndPicture(t *testing.T) {
 	t.Parallel()
 
 	for name, id := range map[string]int{"mouse": mouseContact, "finger": 1} {
-		click := func(x, y int) [][]contact {
-			return [][]contact{{{id: id, at: image.Pt(x, y)}}, {{id: id, at: image.Pt(x, y)}}, nil}
-		}
-
-		tr := newTracker(10)
-		clicks := 0
-
-		for _, f := range append(click(500, 950), click(500, 950)...) {
-			_, g := tr.update(f, testTarget)
-			if g.click == areaPlate {
-				clicks++
+		for _, y := range []int{700, 950} {
+			area := testTarget(image.Pt(500, y)).area
+			if got := taps(id, 500, y); len(got) != 2 || got[0] != area || got[1] != area {
+				t.Errorf("%s: two taps on %s: %v, want two taps and no double tap", name, area, got)
 			}
-
-			if g.double != "" {
-				t.Errorf("%s: two taps on the plate: a double tap too", name)
-			}
-		}
-
-		if clicks != 2 {
-			t.Errorf("%s: two taps on the plate: %d coins, want 2", name, clicks)
 		}
 
 		// Elsewhere, a double click or tap is a double tap.
-		if _, doubles, _ := run(newTracker(10), append(click(500, 500), click(500, 500)...)...); len(doubles) != 1 {
-			t.Errorf("%s: a double tap elsewhere: %v", name, doubles)
+		if got := taps(id, 500, 500); len(got) != 1 || got[0] != "double:"+areaElsewhere {
+			t.Errorf("%s: two taps elsewhere: %v, want one double tap", name, got)
 		}
 	}
 }
@@ -167,5 +155,79 @@ func TestTrackerPinch(t *testing.T) {
 
 	if keys, _, zoom := run(newTracker(10), mixed(300), mixed(600)); zoom != 0 || !keys.Fire {
 		t.Errorf("firing while another finger moves: zoom %g, fire %v", zoom, keys.Fire)
+	}
+}
+
+// taps makes two quick taps at (x, y) with the contact id and returns the gestures
+// seen: the area of each tap that acts at once, and "double:" and the area
+// for a double tap.
+func taps(id, x, y int) []string {
+	press := []contact{{id: id, at: image.Pt(x, y)}}
+	tr := newTracker(10)
+
+	var seen []string
+
+	for _, f := range [][]contact{press, press, nil, press, press, nil} {
+		_, g := tr.update(f, testTarget)
+		if g.click != "" {
+			seen = append(seen, g.click)
+		}
+
+		if g.double != "" {
+			seen = append(seen, "double:"+g.double)
+		}
+	}
+
+	return seen
+}
+
+// Every tap is reported with where it went down, both of a double tap
+// too; a press on a control is none.
+func TestEveryTapReported(t *testing.T) {
+	t.Parallel()
+
+	tr := newTracker(10)
+	tapsSeen := 0
+
+	for _, f := range [][]contact{at(500, 500), nil, at(500, 500), nil, at(50, 50), nil} {
+		_, g := tr.update(f, testTarget)
+		if g.tapped {
+			tapsSeen++
+
+			if g.tap != image.Pt(500, 500) {
+				t.Errorf("a tap at %v, want (500, 500)", g.tap)
+			}
+		}
+	}
+
+	if tapsSeen != 2 {
+		t.Errorf("%d taps, want 2 (the double tap's, not the fire button's)", tapsSeen)
+	}
+}
+
+// After spend, the presses down do nothing: held on a control, they hold
+// nothing; lifted, they're no tap. New presses work.
+func TestSpend(t *testing.T) {
+	t.Parallel()
+
+	tr := newTracker(10)
+	both := []contact{{id: 1, at: image.Pt(50, 50)}, {id: 2, at: image.Pt(500, 700)}}
+
+	if keys, _ := tr.update(both, testTarget); !keys.Fire {
+		t.Fatal("a finger on the fire button: not firing")
+	}
+
+	tr.spend()
+
+	if keys, _ := tr.update(both, testTarget); keys.Fire {
+		t.Error("spent: still firing")
+	}
+
+	if _, g := tr.update(nil, testTarget); g.tapped || g.click != "" {
+		t.Errorf("spent fingers lifted: tap %v, click %q", g.tapped, g.click)
+	}
+
+	if keys, _ := tr.update(both[:1], testTarget); !keys.Fire {
+		t.Error("a new press on the fire button after spend: not firing")
 	}
 }

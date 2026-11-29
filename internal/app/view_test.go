@@ -279,9 +279,5 @@ func TestPadForMenu(t *testing.T) {
 		if got[id] != label {
 			t.Errorf("%s labelled %q, want %q", id, got[id], label)
 		}
-
-		if _, ok := menuPad[id]; !ok {
-			t.Errorf("%s does nothing on the card", id)
-		}
 	}
 }

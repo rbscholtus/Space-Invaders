@@ -15,7 +15,8 @@ import (
 
 // publishState puts the app's state on the page, when it changes: the
 // mode, the ROM screen's message, the HI-SCORE, the shader, the controls
-// held and how many coins went in.
+// held, how many coins went in, the settings, whether it's paused and what
+// the picture shows.
 func (g *Game) publishState() {
 	hiScore := 0
 	if g.board != nil {
@@ -33,10 +34,12 @@ func (g *Game) publishState() {
 		Lives   int    `json:"lives"`
 		Bonus   int    `json:"bonus"`
 		Volume  int    `json:"volume"`
+		Paused  bool   `json:"paused"`
+		Picture string `json:"picture"`
 	}{
 		g.flow.Mode().String(), g.flow.Message(), hiScore, g.monitor.Mode().String(),
 		heldNames(g.keys), g.ptr.coins, g.menu.Page(), g.settings.DIPs.Lives, bonusAt(g.settings.DIPs),
-		int(g.stream.Volume()*100 + 0.5),
+		int(g.stream.Volume()*100 + 0.5), g.paused, g.picture,
 	})
 	if err != nil || string(state) == g.state {
 		return

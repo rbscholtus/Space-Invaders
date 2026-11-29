@@ -7,6 +7,15 @@ import (
 	"syscall/js"
 )
 
+// romAccept is the tap-to-pick input's accept list. Without one, phones
+// offer the camera and the photo library first; with only types that
+// aren't pictures, they open the file browser. It lists the types ROM
+// files come as there: a MAME zip, loose files without a known type
+// (invaders.g, the chip names), and invaders.h, a C header to Android
+// and iOS. The desktop picker (pick_js.go) has none, as desktop browsers
+// grey out files that don't match, and offer no camera anyway.
+const romAccept = ".zip,application/zip,application/x-zip-compressed,application/octet-stream,text/*"
+
 // tapPick is the transparent file input that TapToPick puts over the
 // page: made on first use, then moved, shown and hidden.
 var tapPick struct { //nolint:gochecknoglobals // one page, one input
@@ -59,6 +68,7 @@ func makeTapPick() {
 	input := doc.Call("createElement", "input")
 	input.Set("type", "file")
 	input.Set("multiple", true)
+	input.Set("accept", romAccept)
 	input.Set("title", "Open your ROM files")
 
 	style := input.Get("style")
