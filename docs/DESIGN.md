@@ -488,10 +488,27 @@ CPU accepts it.
   each instruction's overshoot into the next line, and raises each interrupt
   at its line. A frame starts at line 0, the top of the picture. This replaces the Java version's two half-frames.
 - **One emulated frame per `Update`.** Ebitengine runs `Update` at 60 Hz, the
-  game at 59.54 Hz, so the game runs 0.8% fast. Nobody can hear or see 0.8%,
-  and it avoids the judder of skipping one `Update` in 130. Audio follows the
-  emulated frame: each frame renders 1/60 s of samples (§14.4), so the audio
-  buffer never drifts.
+  game at 59.54 Hz, so the game runs 0.8% fast: one frame more about every
+  2.2 s. Audio follows the emulated frame: each frame renders 1/60 s of
+  samples (§14.4), so the audio buffer never drifts.
+
+  **Why 60 Hz and not 59.54.** Inside the frame the timing is MAME's,
+  exactly (262 lines of 128 cycles, the interrupts at lines 96 and 224);
+  only how often a frame runs in real time is rounded:
+
+  - Displays refresh at 60 Hz (or a multiple). At 59.54 Hz, one frame in
+    about 130 would show twice: a regular stutter in the marching invaders
+    every 2.2 s, easier to notice than 0.8% of speed.
+  - Ebitengine's `SetTPS` takes whole updates per second, so 59.54 isn't
+    possible directly.
+  - The sounds' pitch is unchanged: the circuits are emulated at the real
+    audio rate (§14). Only the game's tempo, such as the march's beat, is
+    0.8% faster.
+  - MAME has the same choice on a 60 Hz monitor: run at 59.54 Hz and
+    stutter, or, with `-syncrefresh`, run at the monitor's rate, as here.
+
+  The alternatives, skipping one `Update` in about 130 or running the game
+  from the audio clock, give the exact speed with that stutter; not done.
 - **Pausing:** when the tab is hidden (`platform.InFront`, as in Chippie), when
   a menu is open, or with a pause key. Natively, when the window loses focus.
 - **Speed is not adjustable** in normal play (the game's speed is its timing).

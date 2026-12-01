@@ -1,36 +1,64 @@
 # Space Invaders emulator
 
 An emulator of the 1978 Space Invaders arcade machine (the Midway 8080
-board), being rewritten in Go so that it runs **in your browser, with nothing
-to install**, and on the desktop. It looks like an upright arcade cabinet
-(our own art, in the style of Midway's), with the CRT's glow, the coloured
-screen overlay and the moon backdrop; on small screens, simply the screen.
+board), written in Go so that it runs **in your browser, with nothing to
+install**, and on the desktop. It looks like an upright arcade cabinet (our
+own art, in the style of Midway's), with the CRT's glow, the coloured screen
+overlay and the moon backdrop; on small screens, simply the screen. Play it
+with the keyboard, the mouse, touch or a gamepad, with the sound board's
+circuits emulated.
 
-> **Status:** playable, with sound, in the browser and on the desktop, in its
-> cabinet, with the keyboard, the mouse, touch or a gamepad, and settings. The plan is in
-> [docs/DESIGN.md](docs/DESIGN.md) and the milestones in
-> [docs/ROADMAP.md](docs/ROADMAP.md).
+## Contents
+
+- [Playing it in the browser](#playing-it-in-the-browser)
+- [Playing it on the desktop](#playing-it-on-the-desktop)
+- [Options](#options)
+- [ROMs](#roms)
+- [Controls](#controls)
+- [How it's made](#how-its-made)
+  - [Building the browser version](#building-the-browser-version)
+- [The Java version](#the-java-version)
+- [Credits](#credits)
+- [Licence](#licence)
 
 ## Playing it in the browser
 
 Open **<https://rbscholtus.github.io/Space-Invaders/>** in a current
 Chrome, Firefox, Edge or Safari, and drop your `invaders.zip` on the page
-(or press `O` to pick it). It's remembered for your next visit; `F` forgets
+(or click the screen, or press `O`, to pick it). It's remembered for your next visit; `F` forgets
 it. Nothing is uploaded: the ROMs stay in your browser. On a phone or
-tablet, tap the screen to pick the file.
+tablet, tap the screen to pick the file; Android may list media apps first,
+so choose Files (or My Files) to find the zip.
+
+The sound starts with your first key press, click or tap, as browsers ask.
 
 ## Playing it on the desktop
 
-You need [Go](https://go.dev/dl/) 1.27 and your own ROMs (below). On Linux,
+There are no ready-made downloads yet; Go builds it for you. You need
+[Go](https://go.dev/dl/) 1.27 and your own ROMs (below). On Linux,
 Ebitengine also needs a few system packages (see its install guide).
 
+To install it without downloading the source yourself:
+
 ```sh
+go install github.com/rbscholtus/Space-Invaders/cmd/invaders@latest
+invaders -roms path/to/invaders.zip
+```
+
+Go puts `invaders` in `~/go/bin` (`go env GOPATH` shows where); add that to
+your `PATH`, or run it from there.
+
+Or get the source and run it from there:
+
+```sh
+git clone https://github.com/rbscholtus/Space-Invaders.git
+cd Space-Invaders
 go run ./cmd/invaders -roms path/to/invaders.zip
 ```
 
 `-roms` also takes a folder with the four files. Without it, the emulator
-uses `roms/invaders.zip` if it's there, or the set you loaded last time, or
-asks for one: drop it on the window.
+uses `roms/invaders.zip` (in the folder you run it from) if it's there, or
+the set you loaded last time, or asks for one: drop it on the window.
 
 ## Options
 
@@ -38,17 +66,18 @@ Press `Tab` (or click the coin door's lock, or double-click the marquee) for
 the settings: lives, the bonus life, the view, the volume and the sound,
 and About. They're remembered. You can also give them at start, on the
 desktop as flags and in the browser in the address (for example
-`?lives=5&bonus1000`):
+`?lives=5&bonus1000`). One given at start wins over the remembered setting;
+the default applies when neither is there.
 
-| Flag | In the browser | |
-|---|---|---|
-| `-lives 3`…`6` | `?lives=3`…`6` | Lives per game (default 3) |
-| `-bonus1000` | `?bonus1000` | The bonus life at 1000 points, not 1500 |
-| `-volume 0`…`100` | `?volume=0`…`100` | The volume (default 50) |
-| `-view auto`, `cabinet`, `screen` | `?view=` | The cabinet, or the picture alone (default: by the window's size) |
-| `-shader crt`, `clean` | `?shader=` | The CRT monitor, or the plain picture |
-| `-targets` | `?targets` | Outline where the controls answer (`F3`) |
-| `-roms` *file or folder* | | Your ROMs (desktop) |
+| Option | Desktop (command line) | Browser (address) | Default |
+|---|---|---|---|
+| Lives per game | `-lives 3`…`6` | `?lives=3`…`6` | 3 |
+| The bonus life at 1000 points, not 1500 | `-bonus1000` | `?bonus1000` | off: 1500 |
+| The volume | `-volume 0`…`100` | `?volume=0`…`100` | 50 |
+| The cabinet, or the picture alone; `auto` chooses by the window's size | `-view auto`, `cabinet`, `screen` | `?view=auto`, `cabinet`, `screen` | `auto` |
+| The CRT monitor, or the plain picture | `-shader crt`, `clean` | `?shader=crt`, `clean` | `crt` |
+| Outline where the controls answer (`F3` switches it) | `-targets` | `?targets` | off |
+| Your ROMs: a zip or a folder | `-roms` *file or folder* | (drop or pick them) | `roms/invaders.zip` if it's there, else the set you loaded last |
 
 ## ROMs
 
@@ -63,9 +92,9 @@ you press `F`.
 
 ## Controls
 
-With the mouse or a finger, press the cabinet's own buttons. Zoomed in
-past them on a phone or tablet (pinch), the picture shows alone, with big
-touch buttons: COIN, 1P, 2P, `<`, `>` and FIRE.
+With the mouse or a finger, press the cabinet's own buttons. On a phone,
+or zoomed in past them on a tablet (pinch), the picture shows alone, with
+big touch buttons: COIN, 1P, 2P, `<`, `>` and FIRE.
 
 **In the game:**
 
@@ -82,6 +111,7 @@ touch buttons: COIN, 1P, 2P, `<`, `>` and FIRE.
 | Zoom | Cmd/Ctrl `+` `−`, scrolling | | scrolling | pinch |
 | Back to the usual view | Cmd/Ctrl `0` | | double-click beside the screen | double-tap beside the screen |
 | Tilt | `T` | | | |
+| Outline where the controls answer | `F3` | | | |
 
 The game also pauses while its window or tab isn't in front.
 
@@ -106,17 +136,25 @@ The game also pauses while its window or tab isn't in front.
 Clicks and taps act when they lift; a press that opens or closes the card
 does nothing more in the game.
 
-## The Java version
+## How it's made
 
-The original emulator from 2010, written in Java, is in [`java/`](java/) and
-tagged `java-2010`. It's kept for reference and no longer maintained.
+How it works, and why, is in [docs/DESIGN.md](docs/DESIGN.md); what's done
+and what may come is in [docs/ROADMAP.md](docs/ROADMAP.md). To work on the
+code, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Building the browser version
+### Building the browser version
+
+In the source (`git clone`, as for the desktop):
 
 ```sh
 ./scripts/build.sh                          # builds web/dist/
 cd web/dist && python3 -m http.server 8080  # then open http://localhost:8080
 ```
+
+## The Java version
+
+The original emulator from 2010, written in Java, is in [`java/`](java/) and
+tagged `java-2010`. It's kept for reference and no longer maintained.
 
 ## Credits
 
