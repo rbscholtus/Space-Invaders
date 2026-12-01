@@ -2,6 +2,19 @@
 
 Milestones for the Go version. The design is in [DESIGN.md](DESIGN.md).
 
+## Contents
+
+- [M0: Groundwork ✅](#m0-groundwork-)
+- [Project setup ✅](#project-setup-)
+- [M1: The 8080 ✅](#m1-the-8080-)
+- [M2: The board, on the desktop ✅](#m2-the-board-on-the-desktop-)
+- [After M2: golden frames ✅](#after-m2-golden-frames-)
+- [M3: Sound ✅](#m3-sound-)
+- [M4: Browser and GitHub Pages ✅](#m4-browser-and-github-pages-)
+- [After M4: the HI-SCORE remembered ✅](#after-m4-the-hi-score-remembered-)
+- [M5: The cabinet ✅](#m5-the-cabinet-)
+- [Ideas](#ideas)
+
 ## M0: Groundwork ✅
 
 - Java version moved to `java/`, tagged `java-2010`.

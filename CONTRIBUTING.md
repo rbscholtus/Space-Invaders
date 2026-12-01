@@ -5,6 +5,20 @@ emulator. The design is described in [docs/DESIGN.md](docs/DESIGN.md); code
 comments cite its sections as "DESIGN §N". The Java version in `java/` is
 frozen: don't change it.
 
+## Contents
+
+- [Toolchain](#toolchain)
+- [Linting](#linting)
+- [Package rules](#package-rules)
+- [Ebitengine rules](#ebitengine-rules)
+- [Memory and performance](#memory-and-performance)
+- [Code style](#code-style)
+- [Tests](#tests)
+- [Running tests](#running-tests)
+- [Code and data from others](#code-and-data-from-others)
+- [Assets](#assets)
+- [Git](#git)
+
 ## Toolchain
 
 - **Go 1.27**, latest patch release. `go.mod` declares that release (e.g.
