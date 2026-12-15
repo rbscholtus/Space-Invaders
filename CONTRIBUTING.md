@@ -22,7 +22,7 @@ frozen: don't change it.
 ## Toolchain
 
 - **Go 1.27**, latest patch release. `go.mod` declares that release (e.g.
-  `go 1.27.4`) and has no separate `toolchain` line: this is an app that
+  `go 1.27.5`) and has no separate `toolchain` line: this is an app that
   nothing imports, so its minimum Go and its build toolchain are the same.
   An older local Go downloads it (`GOTOOLCHAIN=auto`); CI's `setup-go`
   reads it from `go.mod`.
