@@ -1,5 +1,5 @@
-import { test, expect, Page } from "@playwright/test";
-import { appLayout, appState, doubleClick, middle, mouseDown, pressKey, waitForApp } from "./app";
+import { expect, Page } from "@playwright/test";
+import { appLayout, appState, click, doubleClick, middle, mouseDown, pressKey, test, waitForApp } from "./app";
 
 // The cabinet's controls with the mouse, and zooming (DESIGN §11.1, §13).
 // No ROMs in CI: the app publishes the controls held and the coins
@@ -8,8 +8,7 @@ import { appLayout, appState, doubleClick, middle, mouseDown, pressKey, waitForA
 async function cabinet(page: Page) {
   await page.goto("/");
   await waitForApp(page);
-  // Wait for the art: decoding and uploading it makes a few frames slow,
-  // and a press shorter than a frame goes unseen.
+  // Wait for the art: decoding and uploading it makes a few frames slow.
   await expect.poll(async () => (await appLayout(page))?.art, { intervals: [300] }).toBe(true);
   await page.waitForTimeout(500);
   return (await appLayout(page))!;
@@ -29,9 +28,7 @@ test("a click on the instruction plate inserts a coin, every click", async ({ pa
   const lay = await cabinet(page);
   const plate = middle(lay.targets.plate);
 
-  await mouseDown(page, plate.x, plate.y);
-  await page.waitForTimeout(60);
-  await page.mouse.up();
+  await click(page, plate.x, plate.y);
   await expect.poll(async () => (await appState(page)).coins, { intervals: [100] }).toBe(1);
 
   await doubleClick(page, plate.x, plate.y);
@@ -66,9 +63,7 @@ test("on the ROM screen a click on the picture opens the file picker, and doesn'
   const tube = middle(lay.tube);
 
   const chooser = page.waitForEvent("filechooser", { timeout: 5_000 });
-  await mouseDown(page, tube.x, tube.y);
-  await page.waitForTimeout(60);
-  await page.mouse.up();
+  await click(page, tube.x, tube.y);
   await chooser;
   expect((await appState(page)).paused).toBe(false);
 

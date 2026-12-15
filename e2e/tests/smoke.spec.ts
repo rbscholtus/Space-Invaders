@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { appState, openFileChooser, waitForApp } from "./app";
+import { expect } from "@playwright/test";
+import { appState, openFileChooser, test, waitForApp } from "./app";
 
 // No ROMs in CI: these tests cover the loader and the ROM screen (DESIGN
 // §15.5). Software rendering is slow, so they poll the app's published

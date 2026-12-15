@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { appLayout, appState, cell, doubleTap, middle, touch, waitForApp } from "./app";
+import { expect } from "@playwright/test";
+import { appLayout, appState, cell, doubleTap, middle, tap, test, touch, waitForApp } from "./app";
 
 // A phone held upright (the "phone" project): the cabinet's buttons are
 // the controls, and the screen view has touch buttons (DESIGN §11.1, §13).
@@ -28,9 +28,7 @@ test("a tap on the instruction plate inserts a coin, every tap", async ({ page }
   const plate = middle((await appLayout(page))!.targets.plate);
 
   for (const want of [1, 2]) {
-    await touch(page, [plate]);
-    await page.waitForTimeout(100);
-    await touch(page, []);
+    await tap(page, plate);
     await expect.poll(async () => (await appState(page)).coins, { intervals: [100] }).toBe(want);
   }
 });
@@ -44,10 +42,7 @@ test("the screen view has touch buttons", async ({ page }) => {
   // The picture is above the buttons.
   expect(lay.targets.fire.y).toBeGreaterThanOrEqual(lay.tube.y + lay.tube.h);
 
-  const coin = middle(lay.targets.coin1);
-  await touch(page, [coin]);
-  await page.waitForTimeout(150);
-  await touch(page, []);
+  await tap(page, middle(lay.targets.coin1));
   await expect.poll(async () => (await appState(page)).coins, { intervals: [100] }).toBe(1);
 });
 
@@ -90,33 +85,26 @@ test("the settings card shows in the screen view, and the touch buttons work it"
   expect(lay.chosen).toBe("auto");
   expect(Object.keys(lay.targets).sort()).toEqual(["fire", "left", "right"]);
 
-  const press = async (p: { x: number; y: number }) => {
-    await touch(page, [p]);
-    await page.waitForTimeout(150);
-    await touch(page, []);
-    await page.waitForTimeout(150);
-  };
-
   // > on LIVES; NEXT, then > on BONUS LIFE AT.
-  await press(middle(lay.targets.right));
+  await tap(page, middle(lay.targets.right));
   await expect.poll(async () => (await appState(page)).lives, { intervals: [100] }).toBe(4);
-  await press(middle(lay.targets.fire));
-  await press(middle(lay.targets.right));
+  await tap(page, middle(lay.targets.fire));
+  await tap(page, middle(lay.targets.right));
   await expect.poll(async () => (await appState(page)).bonus, { intervals: [100] }).toBe(1000);
 
   // A tap on the card's own ">" still works: LIVES is row 9, ">" column 26.
-  await press(cell(lay.tube, 26, 9));
+  await tap(page, cell(lay.tube, 26, 9));
   await expect.poll(async () => (await appState(page)).lives, { intervals: [100] }).toBe(5);
 
   // The buttons alone reach About and Close: NEXT five times from LIVES is
   // ABOUT, > opens it, NEXT goes back, NEXT again is CLOSE, and > closes,
   // back to the view chosen.
-  for (let i = 0; i < 5; i++) await press(middle(lay.targets.fire));
-  await press(middle(lay.targets.right));
+  for (let i = 0; i < 5; i++) await tap(page, middle(lay.targets.fire));
+  await tap(page, middle(lay.targets.right));
   await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("about");
-  await press(middle(lay.targets.fire));
+  await tap(page, middle(lay.targets.fire));
   await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("settings");
-  await press(middle(lay.targets.fire));
+  await tap(page, middle(lay.targets.fire));
 
   // The finger on > that closes it, held on, doesn't become a held >
   // (Right) in the game: it started on the card.

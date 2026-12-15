@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { appLayout, pressKey, waitForApp } from "./app";
+import { expect } from "@playwright/test";
+import { appLayout, pressKey, test, waitForApp } from "./app";
 
 // The views (DESIGN §11.1). Auto shows the cabinet's frame (from its top to
 // the control panel), with the picture inside it.

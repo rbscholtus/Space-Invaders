@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { appLayout, appState, cell, doubleClick, middle, mouseDown, pressKey, waitForApp } from "./app";
+import { expect } from "@playwright/test";
+import { appLayout, appState, cell, click, doubleClick, inputRead, middle, pressKey, test, waitForApp } from "./app";
 
 // The settings card (DESIGN §13.1). The app publishes what it shows and
 // the settings, so the tests need no ROMs.
@@ -72,9 +72,7 @@ test("paused, the card opens and closes back to the pause, and the click on CLOS
   // CLOSE is row 21. The click lifts on the picture, where a click would
   // resume: it doesn't, as it started on the card.
   const close = cell((await appLayout(page))!.tube, 5, 21);
-  await mouseDown(page, close.x, close.y);
-  await page.waitForTimeout(60);
-  await page.mouse.up();
+  await click(page, close.x, close.y);
   await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("");
   await page.waitForTimeout(300);
 
@@ -99,13 +97,13 @@ test("Space goes down the card; held as Tab closes it, it doesn't fire", async (
   expect((await appState(page)).lives).toBe(3);
 
   await page.keyboard.down(" ");
-  await page.waitForTimeout(200);
+  await inputRead(page);
   await pressKey(page, "Tab");
   await expect.poll(async () => (await appState(page)).menu, { intervals: [100] }).toBe("");
   await page.waitForTimeout(300);
   expect((await appState(page)).held).toBe("");
   await page.keyboard.up(" ");
-  await page.waitForTimeout(200); // a frame or more with it released
+  await inputRead(page); // a frame with it released
 
   // Pressed again, it fires.
   await page.keyboard.down(" ");

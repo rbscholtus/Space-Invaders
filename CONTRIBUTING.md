@@ -174,8 +174,11 @@ Go file is `assets/assets.go`, which embeds the data around it (DESIGN §5).
   `t.Parallel()` in those (`//nolint:paralleltest` with the reason).
 - **Browser tests** (`e2e/`, Playwright): allow for software rendering in CI.
   Read the app's published state (`window.invadersState`) and poll it
-  (`expect.poll`) rather than comparing pixels or sleeping. Hold keys for
-  about 200 ms (`pressKey`): Ebitengine reads the keyboard once per frame.
+  (`expect.poll`) rather than comparing pixels or sleeping. Ebitengine
+  reads its input once per frame, and frames can be slow, so a press or a
+  gap between two shorter than a frame goes unseen: wait for frames
+  (`inputRead` in `app.ts`, and `pressKey`, `click` and `tap`, which use
+  it), never for a time. Import `test` from `./app`, which counts them.
   A Mac that sleeps mid-run (on battery) stretches wall-clock times, so
   don't measure speed from such a run.
 - **Coverage:** `internal/i8080/` aims for 95%+ line coverage. Coverage is
