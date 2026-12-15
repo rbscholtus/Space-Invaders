@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
-import { appState, openFileChooser, pressKey, waitForApp } from "./app";
+import { expect } from "@playwright/test";
+import { appState, openFileChooser, pressKey, test, waitForApp } from "./app";
 
 // With your own ROM set (local only: ROMs are never in the repository or
 // CI): ../roms/invaders.zip, or INVADERS_ROMS.

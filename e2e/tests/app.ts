@@ -1,4 +1,44 @@
-import { CDPSession, FileChooser, Page, expect } from "@playwright/test";
+import { test as base, CDPSession, FileChooser, Page, expect } from "@playwright/test";
+
+// Ebitengine's browser input is a snapshot, read once per frame: a finger
+// down and up between two frames is never seen, and one up and down again
+// looks held all along (the mouse too), so two taps become one. Frames can
+// take over 100 ms in CI, so presses wait for frames, not for a time.
+//
+// The app asks for its next animation frame when it has finished one, so
+// that's where its frames are counted.
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    await page.addInitScript(() => {
+      const frames = { done: 0, running: false };
+      (window as any).e2eFrames = frames;
+      const request = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => {
+        frames.done++;
+        frames.running = false;
+        return request((time) => {
+          frames.running = true;
+          callback(time);
+        });
+      };
+    });
+    await use(page);
+  },
+});
+
+// Waits until the app has read its input once more (or a number of times,
+// in as many frames), and acted on it. A frame already running may have read
+// it before now, so it doesn't count.
+// It takes 60 ms at least, as a hand does: the app holds a tapped coin for
+// a few frames, so two taps a frame apart would be one coin.
+export async function inputRead(page: Page, times = 1) {
+  await page.evaluate(async (times) => {
+    const frames = (window as any).e2eFrames;
+    const want = frames.done + times + (frames.running ? 1 : 0);
+    const until = performance.now() + 60;
+    while (frames.done < want || performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 1));
+  }, times);
+}
 
 // The state the app publishes on the page (internal/app/game.go
 // publishState).
@@ -45,18 +85,21 @@ export async function appLayout(page: Page): Promise<AppLayout | undefined> {
   return json ? JSON.parse(json) : undefined;
 }
 
-// Waits until the loader has started the app.
+// Waits until the loader has started the app, and the app takes presses: it
+// ignores those in its first 3 updates in front (focusFrames in
+// internal/app/controls.go), as the click that brought it there.
 export async function waitForApp(page: Page) {
   await page.waitForFunction(() => (window as any).invadersTimings !== undefined, null, { timeout: 90_000 });
   await expect(page.locator("#loader")).toBeHidden();
+  await inputRead(page, 5);
 }
 
-// Holds a key long enough for Ebitengine, which reads the keyboard once per
-// frame, to see it.
+// Presses and releases a key, each seen by the app.
 export async function pressKey(page: Page, key: string) {
   await page.keyboard.down(key);
-  await page.waitForTimeout(200);
+  await inputRead(page);
   await page.keyboard.up(key);
+  await inputRead(page);
 }
 
 // Presses O until the app opens the file chooser. Ebitengine reads the
@@ -78,21 +121,20 @@ export async function openFileChooser(page: Page): Promise<FileChooser> {
   }
 }
 
-// Ebitengine reads the mouse and touches once per frame, so presses last a
-// few frames.
 export async function mouseDown(page: Page, x: number, y: number) {
   await page.mouse.move(x, y);
   await page.mouse.down();
 }
 
+export async function click(page: Page, x: number, y: number) {
+  await mouseDown(page, x, y);
+  await inputRead(page);
+  await page.mouse.up();
+  await inputRead(page);
+}
+
 export async function doubleClick(page: Page, x: number, y: number) {
-  await page.mouse.move(x, y);
-  for (let i = 0; i < 2; i++) {
-    await page.mouse.down();
-    await page.waitForTimeout(60);
-    await page.mouse.up();
-    await page.waitForTimeout(60);
-  }
+  for (let i = 0; i < 2; i++) await click(page, x, y);
 }
 
 // Touches go through the DevTools protocol, as real touch events.
@@ -107,13 +149,15 @@ export async function touch(page: Page, points: { x: number; y: number }[]) {
   await cdp.send("Input.dispatchTouchEvent", { type: points.length ? "touchStart" : "touchEnd", touchPoints: points });
 }
 
+export async function tap(page: Page, at: { x: number; y: number }) {
+  await touch(page, [at]);
+  await inputRead(page);
+  await touch(page, []);
+  await inputRead(page);
+}
+
 export async function doubleTap(page: Page, x: number, y: number) {
-  for (let i = 0; i < 2; i++) {
-    await touch(page, [{ x, y }]);
-    await page.waitForTimeout(60);
-    await touch(page, []);
-    await page.waitForTimeout(60);
-  }
+  for (let i = 0; i < 2; i++) await tap(page, { x, y });
 }
 
 // The middle of a character cell of the picture (28 × 32 cells of 8 × 8
