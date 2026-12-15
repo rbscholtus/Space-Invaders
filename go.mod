@@ -3,7 +3,7 @@ module github.com/rbscholtus/Space-Invaders
 go 1.27.5
 
 require (
-	github.com/hajimehoshi/ebiten/v2 v2.10.6
+	github.com/hajimehoshi/ebiten/v2 v2.10.7
 	golang.org/x/image v0.49.0
 )
 
