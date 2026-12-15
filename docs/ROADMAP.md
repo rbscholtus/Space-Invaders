@@ -23,7 +23,7 @@ Milestones for the Go version. The design is in [DESIGN.md](DESIGN.md).
 
 ## Project setup ✅
 
-- `go.mod` (Go 1.27.4).
+- `go.mod` (Go 1.27.5).
 - CI: lint (native + WASM), tests with the race detector (`-short`) and
   coverage, the CPU exercisers without `-race`, native and WASM builds;
   `govulncheck` for both builds. Ebitengine's Linux packages since M2.
